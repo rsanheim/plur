@@ -48,7 +48,6 @@ type TestSummary struct {
 	TotalAssertions   int
 	TotalFailures     int
 	TotalErrors       int
-	AllFailures       []types.TestCaseNotification
 	WallTime          time.Duration
 	TotalFileLoadTime time.Duration  // Max file load time across all workers (since they run in parallel)
 	ExitCode          int            // Worker exit code; errors outside examples take precedence over failures
@@ -56,9 +55,11 @@ type TestSummary struct {
 	TotalPending      int            // Total pending/skipped tests
 
 	// Formatted output from RSpec
-	FormattedFailures string
-	FormattedPending  string
-	FormattedSummary  string
+	FormattedFailures      string
+	FormattedPending       string
+	FormattedSummary       string
+	FormattedRerunCommands string
+	FailuresWithoutReruns  []types.TestCaseNotification
 }
 
 // selectExitCode gives abnormal exits priority, then errors outside examples,
@@ -105,9 +106,14 @@ func BuildTestSummary(results []WorkerResult, wallTime time.Duration) TestSummar
 			summary.TotalFileLoadTime = result.FileLoadTime
 		}
 
-		for _, test := range result.Tests {
-			if test.Event == types.TestFailed {
-				summary.AllFailures = append(summary.AllFailures, test)
+		_, rerunCommands, _ := strings.Cut(result.FormattedSummary, "\nFailed examples:\n\n")
+		if rerunCommands != "" {
+			summary.FormattedRerunCommands += strings.TrimSuffix(rerunCommands, "\n") + "\n"
+		} else {
+			for _, test := range result.Tests {
+				if test.Event == types.TestFailed {
+					summary.FailuresWithoutReruns = append(summary.FailuresWithoutReruns, test)
+				}
 			}
 		}
 		if result.AbnormalExit || (result.ExitCode != 0 && result.ExampleCount == 0) {
@@ -219,7 +225,8 @@ func PrintResults(summary TestSummary, colorOutput bool, currentJob framework.Jo
 	// (RSpec's formatted summary already includes the failed examples list;
 	// minitest's FormatFailuresList is empty)
 	if !hasFormattedSummary {
-		if failedList := parser.FormatFailuresList(summary.AllFailures); failedList != "" {
+		failedList := summary.FormattedRerunCommands + parser.FormatFailuresList(summary.FailuresWithoutReruns)
+		if failedList != "" {
 			fmt.Println("\nFailed examples:")
 			fmt.Print(failedList)
 		}
