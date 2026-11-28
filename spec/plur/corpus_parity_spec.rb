@@ -92,6 +92,15 @@ RSpec.describe CorpusParity do
     expect(described_class.compare(rspec(count: 3), rspec(count: 2), rspec(count: 2))).to include(status: "blocked")
   end
 
+  it "blocks an invalid seeded comparison before invoking the commands" do
+    Dir.mktmpdir("corpus-seed-", ROOT_PATH.join("tmp")) do |dir|
+      result = described_class.run("rspec", serial: %w[bundle exec rspec], parallel: ["plur"],
+        chdir: dir, evidence_dir: dir, replay: {seeds: [1, 1], workers: 2})
+      expect(result).to include(status: "blocked", reason: /two distinct/, runs: {})
+      expect(Dir.children(dir)).to be_empty
+    end
+  end
+
   it "rejects partial worker completion, empty runs, and ambiguous failure reports" do
     expect { described_class.parse("rspec", "3 examples, 0 failures\n", "worker 2 exited without an RSpec completion report", 0) }
       .to raise_error(CorpusParity::InvalidReport, /did not complete/)

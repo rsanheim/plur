@@ -137,6 +137,9 @@ module CorpusParity
     stock_commands = [serial, serial]
     if replay
       replay = CorpusRSpecReplay.new(framework, serial: serial, parallel: parallel, chdir: chdir, evidence_dir: evidence_dir, **replay)
+      if replay.diagnostics[:reason]
+        return {status: "blocked", reason: replay.diagnostics.fetch(:reason), replay: replay.diagnostics, runs: {}}
+      end
       stock_commands = replay.stock_commands
       parallel = replay.parallel
     end
