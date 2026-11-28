@@ -163,7 +163,8 @@ when "run", "provision"
       line = File.foreach(File.join(evidence, "rake-files.log")).find { |entry| entry.start_with?("rake-files: ") }
       raise "Rake file selection missing from rake-files.log" unless line
       rake_files = JSON.parse(line.delete_prefix("rake-files: "))
-      result.merge!("upstream_file_count" => rake_files.size, "selected_file_count" => rake_files.size)
+      result["upstream_file_count"] = rake_files.size
+      result["selected_file_count"] = rake_files.size
     end
     run_step.call("tree", "git", "status", "--porcelain")
     run_step.call("setup-diff", "git", "diff", "--no-ext-diff", "HEAD")
