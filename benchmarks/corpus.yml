@@ -368,9 +368,10 @@ projects:
     ref: "ac77474119d494def39d3f7d24487d1cddfbac04"
     scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
+      MISE_RUBY_VERSION: "4.0.10"
     services: ["postgres", "redis"]
     prepare:
       - cmd: ["bin/rake", "db:create", "db:migrate"]
