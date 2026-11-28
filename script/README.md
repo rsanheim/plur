@@ -70,6 +70,13 @@ matching failures. A `different` result needs investigation to determine whether
 cause is test order, setup, or plur. A `blocked` result includes the reason the runner
 could not complete the comparison.
 
+An RSpec project with `rspec_replay_seeds: [first, second]` runs stock once per
+seed and runs Plur with the first seed. If the failure sets differ, the runner
+can replay each worker's exact file arguments and seed with stock RSpec. It reports
+`app-order-dependent` when the stock workers reproduce Plur's counts, failure
+identities and exit status. The project's result includes the replay commands
+and links them to the corresponding worker logs by name.
+
 ## benchmark-memory
 
 Runs Go memory benchmarks for plur's critical output handling paths.
