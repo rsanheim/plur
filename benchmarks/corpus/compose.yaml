@@ -95,6 +95,7 @@ services:
   redis:
     image: redis:8.12.0-trixie
     profiles: [redis]
+    command: ["redis-server", "--databases", "64"]
     tmpfs:
       - /data
     healthcheck:
