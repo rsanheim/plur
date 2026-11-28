@@ -38,24 +38,28 @@ projects:
   - name: "pundit"
     repo: "https://github.com/varvet/pundit.git"
     ref: "ea9e31a2d7993f038ee52b94ccc9c7411637ba89"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/pundit_Gemfile.lock\" Gemfile.lock"
     scope: "RSpec spec directory"
     serial: ["bundle", "exec", "rspec", "spec"]
     parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
   - name: "rubocop-rspec"
     repo: "https://github.com/rubocop/rubocop-rspec.git"
     ref: "0a35205058b3103de1ab14898597f5008747a5be"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/rubocop-rspec_Gemfile.lock\" Gemfile.lock"
     scope: "RSpec spec directory"
     serial: ["bundle", "exec", "rspec", "spec"]
     parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
   - name: "dry-validation"
     repo: "https://github.com/dry-rb/dry-validation.git"
     ref: "3a3b0fda29c0a71b538da39425a602b02263cf9a"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/dry-validation_Gemfile.lock\" Gemfile.lock"
     scope: "RSpec spec directory; excludes repeated extension isolation CI tasks"
     serial: ["bundle", "exec", "rspec", "spec"]
     parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
   - name: "rspec-core"
     repo: "https://github.com/rspec/rspec.git"
     ref: "9d2684bb705c849a06fcce769f0e368a4ecfb207"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/rspec-core_Gemfile.lock\" ../Gemfile.lock"
     subdir: "rspec-core"
     scope: "RSpec specs in rspec-core; excludes Cucumber and CI one-by-one runs"
     serial: ["bundle", "exec", "rspec", "spec"]
@@ -246,6 +250,7 @@ projects:
   - name: "solidus"
     repo: "https://github.com/solidusio/solidus.git"
     ref: "de18c02ecade47087c82c3f8c8f785142fcd79e1"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/solidus_Gemfile.lock\" ../Gemfile.lock"
     scope: "Solidus core RSpec suite; SQLite adapter"
     serial: ["bundle", "exec", "rspec"]
     parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}"]
