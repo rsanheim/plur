@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/rsanheim/plur/internal/config"
@@ -397,8 +398,7 @@ func transformRedisURLLine(line string) string {
 	}
 
 	matches := redisDBRe.FindAllStringSubmatchIndex(body, -1)
-	for i := len(matches) - 1; i >= 0; i-- {
-		match := matches[i]
+	for _, match := range slices.Backward(matches) {
 		start, numberStart, numberEnd := match[0], match[2], match[3]
 		if strings.HasPrefix(body[numberEnd:], "#{") {
 			continue
