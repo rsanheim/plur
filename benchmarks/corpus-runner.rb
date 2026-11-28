@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "cgi"
 require "yaml"
 require "json"
 require "digest"
@@ -50,17 +51,38 @@ when "matrix", "provision-report"
   File.write(File.join(dir, report), JSON.pretty_generate(rows) + "\n")
   if operation == "matrix"
     lines = ["| Project | Scope | Stock 1 | Stock 2 | Plur | Status |", "| --- | --- | --- | --- | --- | --- |"]
+    details = []
     rows.each do |row|
       name = row.fetch("project")
       results = %w[stock-1 stock-2 plur].map do |label|
         run = row.fetch("runs", {})[label]
         next "—" unless run
+        completion = if run["signal"]
+          "signal #{run["signal"]}"
+        elsif run["exit_status"].nil?
+          "exit unavailable"
+        else
+          "exit #{run["exit_status"]}"
+        end
         report = run["report"]
-        next "exit #{run["exit_status"]}, incomplete" unless report
-        "#{report["count"]} tests, #{report["failures"]} failed, #{report["errors"]} errors, #{report["skipped"]} skipped, exit #{run["exit_status"]}"
+        next "#{completion}, incomplete" unless report
+        counts = ["#{report["count"]} tests", "#{report["failures"]} failed", "#{report["errors"]} errors", "#{report["skipped"]} skipped"]
+        counts << "#{report["assertions"]} assertions" if report["assertions"].is_a?(Numeric)
+        counts.push(completion).join(", ")
       end
-      lines << "| [#{name}](#{name}/) | #{row.fetch("scope", "").gsub("|", "&#124;")} | #{results.join(" | ")} | #{row.fetch("status")} |"
+      scope = row.fetch("scope", "").split.join(" ").gsub("|", "&#124;")
+      lines << "| [#{name}](#{name}/) | #{scope} | #{results.join(" | ")} | #{row.fetch("status")} |"
+
+      explanation = []
+      differences = row.fetch("differences", [])
+      explanation << "differs in #{differences.join(", ")}" unless differences.empty?
+      explanation << row["reason"].split.join(" ") if row["reason"]
+      unless explanation.empty?
+        evidence = File.file?(File.join(dir, name, "bridge-error.txt")) ? "bridge-error.txt" : "result.json"
+        details << "- [#{name}](#{name}/#{evidence}) — #{CGI.escapeHTML(explanation.join(". "))}"
+      end
     end
+    lines.concat(["", "### Comparison details", "", *details]) unless details.empty?
     File.write(File.join(dir, "matrix.md"), lines.join("\n") + "\n")
   end
   rows.each { |row| puts "#{row.fetch("project")}: #{row.fetch("status")} #{row["reason"]}" }

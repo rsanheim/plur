@@ -46,6 +46,39 @@ RSpec.describe "Container benchmark manifest" do
     end
   end
 
+  it "explains assertion differences and incomplete commands in the parity matrix" do
+    manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
+    Dir.mktmpdir("corpus-matrix-", ROOT_PATH.join("tmp")) do |dir|
+      report = {"count" => 1, "assertions" => 0, "failures" => 0, "errors" => 0, "skipped" => 0}
+      completed = {"exit_status" => 0, "report" => report}
+      different = {
+        "project" => "rack", "operation" => "run", "status" => "different", "differences" => ["assertions"],
+        "runs" => {"stock-1" => completed, "stock-2" => completed,
+                   "plur" => completed.merge("report" => report.merge("assertions" => 2))}
+      }
+      blocked = {
+        "project" => "backspin", "operation" => "run", "status" => "blocked",
+        "reason" => "Command failed | see log\nNext line",
+        "runs" => {"stock-1" => {"exit_status" => nil, "signal" => 9},
+                   "stock-2" => {"exit_status" => 124}, "plur" => {"exit_status" => nil}}
+      }
+      [different, blocked].each do |row|
+        project_dir = File.join(dir, row.fetch("project"))
+        Dir.mkdir(project_dir)
+        File.write(File.join(project_dir, "result.json"), JSON.generate(row))
+      end
+
+      _, stderr, status = invoke(manifest, "matrix", "rack", "backspin", env: {"CORPUS_EVIDENCE" => dir})
+      expect(status).to be_success, stderr
+      markdown = File.read(File.join(dir, "matrix.md"))
+      expect(markdown).to include("0 assertions", "2 assertions", "signal 9, incomplete",
+        "exit 124, incomplete", "exit unavailable, incomplete",
+        "[rack](rack/result.json) — differs in assertions",
+        "[backspin](backspin/result.json) — Command failed | see log Next line")
+      expect(JSON.parse(File.read(File.join(dir, "matrix.json")))).to eq([different, blocked])
+    end
+  end
+
   it "keeps provisioning outcomes out of the parity matrix" do
     manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
     Dir.mktmpdir("corpus-provision-", ROOT_PATH.join("tmp")) do |dir|
