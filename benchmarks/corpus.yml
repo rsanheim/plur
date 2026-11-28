@@ -124,6 +124,8 @@ projects:
     env:
       REDIS_URLS: "redis://redis:6379/0,redis://redis:6379/1"
       RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
       BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
   - name: "rails-actionpack"
     repo: "https://github.com/rails/rails.git"
@@ -135,6 +137,8 @@ projects:
     parallel: ["plur", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     env:
       RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
       BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
   - name: "rails-actionview"
     repo: "https://github.com/rails/rails.git"
@@ -146,6 +150,8 @@ projects:
     parallel: ["plur", "test/template/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     env:
       RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
       BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
   - name: "rails-activerecord"
     repo: "https://github.com/rails/rails.git"
@@ -158,6 +164,8 @@ projects:
     services: []
     env:
       RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
       BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
   - name: "lobsters"
     repo: "https://github.com/lobsters/lobsters.git"
@@ -184,6 +192,8 @@ projects:
     parallel: ["plur", "test/models/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
       MISE_RUBY_VERSION: "4.0.10"
     services: ["postgres"]
     prepare:
