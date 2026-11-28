@@ -331,10 +331,13 @@ projects:
     services: ["postgres", "redis"]
     patches: ["patches/openfoodnetwork/redis-isolation.patch"]
     tools: ["ruby", "node"]
+    yarn: "1.22.22"
     prepare:
       - cmd: ["plur", "rails:init"]
       - cmd: ["bin/rails", "db:create", "db:schema:load"]
       - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["yarn", "install", "--frozen-lockfile"]
+      - cmd: ["bin/rails", "assets:precompile"]
   - name: "bike-index"
     repo: "https://github.com/bikeindex/bike_index.git"
     ref: "069ef4f92c51bb012522adfa28751b6d20f510c3"
@@ -347,10 +350,11 @@ projects:
       MISE_NODE_VERSION: "24.22.2"
       PGHOST: "postgres"
       PGUSER: "postgres"
-      REDIS_URL: "redis://redis:6379"
+      REDIS_URL: null
       TZ: "America/Chicago"
       CI_WITHOUT_SECRETS: "true"
     services: ["postgres", "redis"]
+    localhost_service: "redis"
     tools: ["ruby", "node"]
     prepare:
       - cmd: ["plur", "rails:init"]
