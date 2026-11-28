@@ -1,11 +1,12 @@
 require "spec_helper"
+require "json"
 require "yaml"
 
 RSpec.describe "Container benchmark manifest" do
   let(:runner) { ROOT_PATH.join("benchmarks", "corpus-runner.rb").to_s }
 
-  def invoke(manifest, *args)
-    Open3.capture3({"CORPUS_MANIFEST" => manifest.to_s}, RbConfig.ruby, runner, *args)
+  def invoke(manifest, *args, env: {})
+    Open3.capture3({"CORPUS_MANIFEST" => manifest.to_s}.merge(env), RbConfig.ruby, runner, *args)
   end
 
   it "selects pinned projects and resolves their service profiles" do
@@ -25,6 +26,25 @@ RSpec.describe "Container benchmark manifest" do
       _, stderr, status = invoke(path, "list")
       expect(status).not_to be_success
       expect(stderr).to include("full commit SHA")
+    end
+  end
+
+  it "keeps provisioning outcomes out of the parity matrix" do
+    manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
+    Dir.mktmpdir("corpus-provision-", ROOT_PATH.join("tmp")) do |dir|
+      Dir.mkdir(File.join(dir, "rack"))
+      result = {"project" => "rack", "operation" => "provision", "status" => "provisioned"}
+      File.write(File.join(dir, "rack", "result.json"), JSON.generate(result))
+      env = {"CORPUS_EVIDENCE" => dir}
+
+      _, stderr, status = invoke(manifest, "provision-report", "rack", env: env)
+      expect(status).to be_success, stderr
+      expect(JSON.parse(File.read(File.join(dir, "provisioning.json")))).to eq([result])
+
+      _, stderr, status = invoke(manifest, "matrix", "rack", env: env)
+      expect(status).not_to be_success
+      expect(stderr).to include("wrong operation")
+      expect(File.exist?(File.join(dir, "matrix.json"))).to be false
     end
   end
 end

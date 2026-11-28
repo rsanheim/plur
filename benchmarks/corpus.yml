@@ -82,7 +82,7 @@ projects:
     ref: "9d2684bb705c849a06fcce769f0e368a4ecfb207"
     subdir: "rspec-core"
     scope: "RSpec specs in rspec-core; excludes Cucumber and CI one-by-one runs"
-    serial: ["../bin/rspec", "spec"]
+    serial: ["bundle", "exec", "rspec", "spec"]
     parallel: ["plur", "spec", "-n", "{workers}"]
     env:
       RSPEC_CI: "true"
@@ -164,7 +164,7 @@ projects:
     ref: "959521a6fb88228e3147b8aec31a9e4a1b16d942"
     scope: "Upstream full RSpec suite; four SQLite databases per worker"
     serial: ["bundle", "exec", "rspec"]
-    parallel: ["plur", "-n", "{workers}"]
+    parallel: ["plur", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "4.0.10"
@@ -196,7 +196,7 @@ projects:
     ref: "0daf883e28079e647502b6faa27243df67a81321"
     scope: "Upstream normal RSpec suite, excludes spec/features"
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "4.0.10"
@@ -323,9 +323,10 @@ projects:
     ref: "0aaf779fe547784619b05a9fbc7ddd4a8aed0331"
     scope: "RSpec spec/models only; excludes separate Rails tests"
     serial: ["bin/rspec", "spec/models"]
-    parallel: ["plur", "spec/models", "-n", "{workers}"]
+    parallel: ["plur", "spec/models", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
+      DISABLE_SPRING: "1"
       MISE_RUBY_VERSION: "3.4.12"
       DATABASE_URL: "mysql2://root:corpus-local-only@mysql:3306"
       DATABASE_NAME: "gumroad_development"
