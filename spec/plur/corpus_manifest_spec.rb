@@ -38,7 +38,6 @@ RSpec.describe "Container benchmark manifest" do
 
   it "uses the same non-system scope for Open Food Network and model scopes for the other apps" do
     entries = YAML.safe_load_file(ROOT_PATH.join("benchmarks", "corpus.yml")).fetch("projects")
-    expect(entries.size).to eq(24)
     projects = entries.to_h { |entry| [entry.fetch("name"), entry] }
     ofn = projects.fetch("openfoodnetwork")
     expect(ofn.fetch("serial")).to eq(%w[bundle exec rspec spec --exclude-pattern spec/system/**/*_spec.rb])
@@ -47,6 +46,22 @@ RSpec.describe "Container benchmark manifest" do
     %w[bike-index gumroad].each do |name|
       expect(projects.fetch(name).fetch("serial")).to include("spec/models")
       expect(projects.fetch(name).fetch("parallel")).to include("spec/models")
+    end
+  end
+
+  it "adds the two database-backed Active Record tasks at the Arel revision" do
+    entries = YAML.safe_load_file(ROOT_PATH.join("benchmarks", "corpus.yml")).fetch("projects")
+    projects = entries.to_h { |entry| [entry.fetch("name"), entry] }
+    arel = projects.fetch("rails-activerecord")
+    expect(arel.fetch("serial")).to eq(%w[bundle exec rake test:arel])
+    expect(entries.size).to eq(26)
+
+    {"mysql2" => "mysql", "postgresql" => "postgres"}.each do |adapter, service|
+      project = projects.fetch("rails-activerecord-#{adapter}")
+      expect(project).to include("ref" => arel.fetch("ref"), "subdir" => "activerecord",
+        "services" => [service], "files_from_rake" => true)
+      expect(project.fetch("serial")).to eq(["bundle", "exec", "rake", "test:#{adapter}"])
+      expect(project.fetch("env")).to include("ARCONN" => adapter)
     end
   end
 

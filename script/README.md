@@ -64,6 +64,16 @@ compile native extensions. The launcher starts the services requested by each pr
 
 Projects marked blocked in the manifest record their reason without provisioning.
 
+To compare Active Record with MySQL and PostgreSQL, select the two adapter projects.
+
+```sh
+script/bench-suite --corpus rails-activerecord-mysql2 rails-activerecord-postgresql
+```
+
+Each adapter runs its upstream Rake test task and gives Plur every file that task
+selects. Its result records the upstream and selected file counts.
+The separate `rails-activerecord` project runs the Arel tests.
+
 Each run prints its output directory under `tmp/corpus/results/`. Open `matrix.md` for the results table.
 The accompanying `matrix.json` includes the stock result twice, the plur result, exit statuses, and
 the identifiers of failing tests. Look in each project's directory for the commands,

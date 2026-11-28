@@ -152,6 +152,19 @@ when "run", "provision"
     project.fetch("prepare", []).each_with_index do |step, i|
       run_step.call("prepare-#{i + 1}", *expand.call(step.fetch("cmd")))
     end
+    rake_files = nil
+    if project["files_from_rake"]
+      stock = project.fetch("serial")
+      unless stock.length == 4 && stock.first(3) == %w[bundle exec rake] && stock.last.match?(/\A[\w:]+\z/)
+        raise "files_from_rake requires a single stock bundle exec rake task"
+      end
+      helper = File.join(ENV.fetch("PLUR_ROOT"), "benchmarks", "corpus-rake-files.rb")
+      run_step.call("rake-files", "bundle", "exec", "ruby", helper, stock.last)
+      line = File.foreach(File.join(evidence, "rake-files.log")).find { |entry| entry.start_with?("rake-files: ") }
+      raise "Rake file selection missing from rake-files.log" unless line
+      rake_files = JSON.parse(line.delete_prefix("rake-files: "))
+      result.merge!("upstream_file_count" => rake_files.size, "selected_file_count" => rake_files.size)
+    end
     run_step.call("tree", "git", "status", "--porcelain")
     run_step.call("setup-diff", "git", "diff", "--no-ext-diff", "HEAD")
     if operation == "provision"
@@ -160,8 +173,11 @@ when "run", "provision"
       if project.key?("rspec_replay_seeds")
         replay = {seeds: project.fetch("rspec_replay_seeds"), workers: project.fetch("workers", 4)}
       end
+      serial = expand.call(project.fetch("serial"))
+      parallel = expand.call(project.fetch("parallel"))
+      parallel.concat(rake_files) if rake_files
       result.merge!(CorpusParity.run(project.fetch("framework", "rspec"),
-        serial: expand.call(project.fetch("serial")), parallel: expand.call(project.fetch("parallel")),
+        serial: serial, parallel: parallel,
         chdir: Dir.pwd, evidence_dir: evidence, timeout: project.fetch("timeout", 1200), replay: replay,
         stock_2_env: project.fetch("stock_2_env", {}).transform_values { |value| value&.to_s }).transform_keys(&:to_s))
       if project["commands"]

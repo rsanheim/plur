@@ -22,7 +22,7 @@ ARG HYPERFINE_VERSION=1.19.0
 # Mastodon builds ICU and IDN extensions. RuboCop starts a server and inspects it with ps.
 # Active Support tests use legacy zone identifiers such as US/Eastern.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential default-libmysqlclient-dev libffi-dev libicu-dev libidn-dev libpq-dev libreadline-dev libsqlite3-dev libssl-dev libvips-dev \
+    build-essential default-libmysqlclient-dev mariadb-client libffi-dev libicu-dev libidn-dev libpq-dev libreadline-dev libsqlite3-dev libssl-dev libvips-dev \
     libxml2-dev libyaml-dev patch pkg-config procps tzdata tzdata-legacy xz-utils zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 # Rails SQL dumps need psql, Rugged builds with CMake, and Mastodon uses ffmpeg.

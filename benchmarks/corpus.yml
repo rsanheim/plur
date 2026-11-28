@@ -451,3 +451,74 @@ projects:
         values: "4,8"
     commands: ["plur --workers {workers}"]
     scope: "RSpec specs"
+  - name: "rails-activerecord-mysql2"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "activerecord"
+    scope: "test:mysql2 loads test/cases/**/*_test.rb outside adapters/, plus test/cases/adapters/mysql2/**/*_test.rb and test/cases/adapters/abstract_mysql_adapter/**/*_test.rb. Other adapter directories and test/activejob are outside this task."
+    framework: "minitest"
+    files_from_rake: true
+    serial: ["bundle", "exec", "rake", "test:mysql2"]
+    parallel: ["plur", "--verbose", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    services: ["mysql"]
+    patches: ["patches/rails-activerecord/worker-databases.patch"]
+    env:
+      ARCONN: "mysql2"
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "job:storage:doc:mdl"
+      MYSQL_HOST: "mysql"
+      MYSQL_PORT: "3306"
+    prepare:
+      - cmd:
+          - sh
+          - -ec
+          - |
+            for worker in '' $(seq 1 {workers}); do
+              TEST_ENV_NUMBER="$worker" bundle exec ruby -rrake -e '
+                load "Rakefile"
+                ENV["MYSQL_PWD"] = "corpus-local-only"
+                Rake::Task["db:mysql:build_user"].invoke
+                ENV.delete("MYSQL_PWD")
+                Rake::Task["db:mysql:build"].invoke
+              '
+              suffix=""
+              if [ -n "$worker" ]; then suffix="_plur$worker"; fi
+              for database in "activerecord_unittest$suffix" "activerecord_unittest2$suffix"; do
+                mysql --host="$MYSQL_HOST" --port="$MYSQL_PORT" --user=rails --database="$database" -e 'SELECT 1' >/dev/null
+              done
+            done
+  - name: "rails-activerecord-postgresql"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "activerecord"
+    scope: "test:postgresql loads test/cases/**/*_test.rb outside adapters/, plus test/cases/adapters/postgresql/**/*_test.rb. Other adapter directories and test/activejob are outside this task."
+    framework: "minitest"
+    files_from_rake: true
+    serial: ["bundle", "exec", "rake", "test:postgresql"]
+    parallel: ["plur", "--verbose", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    services: ["postgres"]
+    patches: ["patches/rails-activerecord/worker-databases.patch"]
+    env:
+      ARCONN: "postgresql"
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "job:storage:doc:mdl"
+      DATABASE_URL: null
+      PGHOST: "postgres"
+      PGUSER: "postgres"
+    prepare:
+      - cmd:
+          - sh
+          - -ec
+          - |
+            for worker in '' $(seq 1 {workers}); do
+              TEST_ENV_NUMBER="$worker" bundle exec rake db:postgresql:build
+              suffix=""
+              if [ -n "$worker" ]; then suffix="_plur$worker"; fi
+              for database in "activerecord_unittest$suffix" "activerecord_unittest2$suffix"; do
+                psql --no-psqlrc --set=ON_ERROR_STOP=1 --dbname="$database" -c 'SELECT 1' >/dev/null
+              done
+            done
