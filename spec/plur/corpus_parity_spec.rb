@@ -57,6 +57,21 @@ RSpec.describe CorpusParity do
     expect(described_class.compare(stock, stock, parallel)[:status]).to eq("equal")
   end
 
+  it "counts Rails errors by test when both setup and teardown raise" do
+    stdout = <<~OUTPUT
+      Error:
+      SearchTest#test_index:
+      Connection refused in setup
+      Error:
+      SearchTest#test_index:
+      Cannot close connection in teardown
+      1 run, 0 assertions, 0 failures, 1 error, 0 skips
+    OUTPUT
+    expect(described_class.parse("minitest", stdout, "", 1)[:outcomes]).to eq("SearchTest#test_index" => "error")
+    expect { described_class.parse("minitest", stdout.sub("1 error", "2 errors"), "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /do not identify/)
+  end
+
   it "lists flaky failures and still compares stable failure IDs" do
     stable = rspec(failures: ["./spec/a_spec.rb:17"])
     flaky = rspec(failures: ["./spec/a_spec.rb:17", "'./spec/b_spec.rb[1:2]'"])

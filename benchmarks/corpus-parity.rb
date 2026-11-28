@@ -52,7 +52,8 @@ module CorpusParity
       count, assertions, failures, errors, skipped = summaries.first.map(&:to_i)
       details = stdout.scan(/^[ \t]*\d+\) (Failure|Error):\n([^\n]+#[^\n]+)$/)
       # Rails prints inline failures. Plur can emit both these and a numbered final report.
-      details = stdout.scan(/^(Failure|Error):\n([^\n]+#[^\n]+)$/) if details.empty?
+      # A test and its teardown can each raise. Rails counts the errored test once.
+      details = stdout.scan(/^(Failure|Error):\n([^\n]+#[^\n]+)$/).uniq if details.empty?
       entries = details.map { |kind, id| [id.sub(/ \[.*:-?\d+\]:\z/, "").delete_suffix(":"), kind.downcase] }
       unless entries.count { |_, kind| kind == "failure" } == failures && entries.count { |_, kind| kind == "error" } == errors
         raise InvalidReport, "Minitest failure details do not identify all #{failures} failures and #{errors} errors"
