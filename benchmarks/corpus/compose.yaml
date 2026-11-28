@@ -123,8 +123,8 @@ services:
 
 volumes:
   mise:
-    external: true
+    external: ${CORPUS_EXTERNAL_VOLUMES:-true}
     name: ${CORPUS_MISE_VOLUME}
   bundle:
-    external: true
+    external: ${CORPUS_EXTERNAL_VOLUMES:-true}
     name: ${CORPUS_BUNDLE_VOLUME}

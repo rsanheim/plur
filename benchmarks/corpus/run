@@ -61,16 +61,26 @@ export CORPUS_IMAGE="plur-corpus:$CORPUS_RUN_ID"
 export CORPUS_CONTROL_EVIDENCE="$evidence"
 export CORPUS_PROJECT_CHECKOUT="$stage" CORPUS_PROJECT_EVIDENCE="$stage"
 export CORPUS_CONTAINER_CHECKOUT=/workspace/checkout
-export CORPUS_MISE_VOLUME=unused CORPUS_BUNDLE_VOLUME=unused
+export CORPUS_MISE_VOLUME=unused CORPUS_BUNDLE_VOLUME=unused CORPUS_EXTERNAL_VOLUMES=true
 
 compose=(docker compose -f "$stage/compose.yaml")
 active=()
+project_down=(down)
+app_run=(run --no-deps)
+external_volumes=true
+if "$cold"; then
+  external_volumes=false
+  project_down+=(--volumes --remove-orphans)
+else
+  app_run+=(--rm)
+fi
+app_run+=(-T)
 project_started=false
 control_started=false
 image_built=false
 cleanup() {
   if "$project_started"; then
-    "${active[@]}" down || true
+    "${active[@]}" "${project_down[@]}" || true
   fi
   if "$control_started"; then
     "${control[@]}" down || true
@@ -144,7 +154,7 @@ for project in "${selected[@]}"; do
     continue
   fi
 
-  project_compose=("${compose[@]}" -p "corpus-$CORPUS_RUN_ID-app-$project")
+  project_compose=(env "CORPUS_EXTERNAL_VOLUMES=$external_volumes" "${compose[@]}" -p "corpus-$CORPUS_RUN_ID-app-$project")
   services=()
   service_count=0
   while IFS= read -r service; do
@@ -155,8 +165,9 @@ for project in "${selected[@]}"; do
   done <"$services_file"
   [[ ! -f "$CORPUS_PROJECT_EVIDENCE/bridge-error.txt" ]] || continue
 
-  if ! docker volume create "$CORPUS_MISE_VOLUME" >"$CORPUS_PROJECT_EVIDENCE/volumes.log" 2>&1 ||
-      ! docker volume create "$CORPUS_BUNDLE_VOLUME" >>"$CORPUS_PROJECT_EVIDENCE/volumes.log" 2>&1; then
+  if ! "$cold" &&
+      { ! docker volume create "$CORPUS_MISE_VOLUME" >"$CORPUS_PROJECT_EVIDENCE/volumes.log" 2>&1 ||
+        ! docker volume create "$CORPUS_BUNDLE_VOLUME" >>"$CORPUS_PROJECT_EVIDENCE/volumes.log" 2>&1; }; then
     printf 'Could not create project caches. See volumes.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
     continue
   fi
@@ -165,16 +176,13 @@ for project in "${selected[@]}"; do
   project_started=true
   if ((service_count)) && ! "${active[@]}" up --detach --wait "${services[@]}" >"$CORPUS_PROJECT_EVIDENCE/services.log" 2>&1; then
     printf 'Compose service startup failed. See services.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
-  elif ! "${active[@]}" run --no-deps --rm -T app "$operation" "$project" >"$CORPUS_PROJECT_EVIDENCE/coordinator.log" 2>&1; then
+  elif ! "${active[@]}" "${app_run[@]}" app "$operation" "$project" >"$CORPUS_PROJECT_EVIDENCE/coordinator.log" 2>&1; then
     printf 'Coordinator failed. See coordinator.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
   elif [[ ! -f "$CORPUS_PROJECT_EVIDENCE/result.json" ]]; then
     printf 'Coordinator did not produce result.json\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
   fi
-  "${active[@]}" down >"$CORPUS_PROJECT_EVIDENCE/cleanup.log" 2>&1
+  "${active[@]}" "${project_down[@]}" >"$CORPUS_PROJECT_EVIDENCE/cleanup.log" 2>&1
   project_started=false
-  if "$cold"; then
-    docker volume rm "$CORPUS_MISE_VOLUME" "$CORPUS_BUNDLE_VOLUME" >>"$CORPUS_PROJECT_EVIDENCE/cleanup.log"
-  fi
 done
 
 "${control[@]}" run --no-deps --rm -T control "$report" "${selected[@]}"
