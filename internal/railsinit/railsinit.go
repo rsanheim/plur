@@ -353,7 +353,8 @@ func transformCableYml(content string) (string, bool) {
 	iterateTestSection(lines, func(_ int, line, trimmed string) {
 		if isRedisURLLine(trimmed) {
 			hasRedisURL = true
-			if !strings.Contains(line, "TEST_ENV_NUMBER") {
+			value, _ := splitYAMLValueAndComment(line)
+			if !strings.Contains(value, "TEST_ENV_NUMBER") || transformRedisURLLine(line) != line {
 				allConfigured = false
 			}
 		}
@@ -379,28 +380,44 @@ func transformCableYml(content string) (string, bool) {
 
 // isRedisURLLine returns true if the line contains a redis:// URL.
 func isRedisURLLine(trimmed string) bool {
-	return strings.Contains(trimmed, "redis://")
+	value, _ := splitYAMLValueAndComment(trimmed)
+	return strings.Contains(value, "redis://")
 }
 
-// redisDBRe matches a redis URL with a numeric database index (e.g. redis://host:6379/0).
-var redisDBRe = regexp.MustCompile(`(redis://[^/]+/)(\d+)`)
-var redisERBDBRe = regexp.MustCompile(`("redis://[^/]+/)(\d+)`)
+// redisDBRe matches a Redis URL database index without crossing YAML or ERB boundaries.
+var redisDBRe = regexp.MustCompile(`redis://(?:[^/[:space:]<>"'?#]|<%[^%]*%>)+/([0-9]+)($|[[:space:]"'?#,\]\}])`)
 
-// transformRedisURLLine replaces the redis database number with a
-// TEST_ENV_NUMBER-based ERB expression.
+// transformRedisURLLine replaces the Redis database numbers with worker-specific values.
 func transformRedisURLLine(line string) string {
-	if strings.Contains(line, "TEST_ENV_NUMBER") {
-		return line
+	_, comment := splitYAMLValueAndComment(line)
+	body, suffix := line, ""
+	if comment != "" {
+		index := strings.LastIndex(line, comment)
+		body, suffix = line[:index], line[index:]
 	}
 
-	if strings.Contains(line, "<%") {
-		return redisERBDBRe.ReplaceAllString(line,
-			`${1}#{ENV.fetch('TEST_ENV_NUMBER', '${2}').to_i}`)
+	matches := redisDBRe.FindAllStringSubmatchIndex(body, -1)
+	for i := len(matches) - 1; i >= 0; i-- {
+		match := matches[i]
+		start, numberStart, numberEnd := match[0], match[2], match[3]
+		if strings.HasPrefix(body[numberEnd:], "#{") {
+			continue
+		}
+		number := body[numberStart:numberEnd]
+		replacement := "<%= ENV.fetch('TEST_ENV_NUMBER', '" + number + "').to_i %>"
+		if strings.LastIndex(body[:start], "<%") > strings.LastIndex(body[:start], "%>") {
+			switch body[start-1] {
+			case '"':
+				replacement = "#{ENV.fetch('TEST_ENV_NUMBER', '" + number + "').to_i}"
+			case '\'':
+				replacement = "' + ENV.fetch('TEST_ENV_NUMBER', '" + number + "').to_i.to_s + '"
+			default:
+				continue
+			}
+		}
+		body = body[:numberStart] + replacement + body[numberEnd:]
 	}
-
-	// Replace redis://host:port/N with redis://host:port/<%= ENV.fetch('TEST_ENV_NUMBER', N) %>
-	return redisDBRe.ReplaceAllString(line,
-		`${1}<%= ENV.fetch('TEST_ENV_NUMBER', '${2}').to_i %>`)
+	return body + suffix
 }
 
 // warningFilesOrder lists config files that may need manual parallel isolation,
@@ -498,7 +515,8 @@ func hasUnindexedRedisURLInTestSection(content string) bool {
 		if found || !isRedisURLLine(trimmed) {
 			return
 		}
-		if !strings.Contains(line, "TEST_ENV_NUMBER") && !redisDBRe.MatchString(line) {
+		value, _ := splitYAMLValueAndComment(line)
+		if !strings.Contains(value, "TEST_ENV_NUMBER") && !redisDBRe.MatchString(value) {
 			found = true
 		}
 	})
