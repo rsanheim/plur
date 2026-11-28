@@ -1,0 +1,71 @@
+require "spec_helper"
+require_relative "../../benchmarks/corpus-parity"
+
+RSpec.describe CorpusParity do
+  def rspec(failures: [], count: 3, pending: 0, exit_status: failures.empty? ? 0 : 1)
+    stdout = "\e[31m#{count} examples, #{failures.size} failures, #{pending} pending\e[0m\n"
+    if failures.any?
+      stdout += "\nFailed examples:\n\n"
+      stdout += failures.map { |id| "rspec #{id} # a failing example\n" }.join
+    end
+    described_class.parse("rspec", stdout, "", exit_status)
+  end
+
+  def minitest(failure:, error:)
+    stdout = <<~OUTPUT
+      Finished in 0.0123s
+        1) Error:
+      Namespaced::Suite##{error}:
+      RuntimeError: raised
+
+        2) Failure:
+      Namespaced::Suite##{failure} [test/suite.rb:92]:
+      Expected true to be false.
+
+      9 runs, 8 assertions, 1 failure, 1 error, 1 skip
+    OUTPUT
+    described_class.parse("minitest", stdout, "", 1)
+  end
+
+  it "matches genuine failures despite ordering and dot prefixes" do
+    first = rspec(failures: ["./spec/a_spec.rb:17", "./spec/b_spec.rb:42"])
+    second = rspec(failures: ["spec/b_spec.rb:42", "spec/a_spec.rb:17"])
+    expect(described_class.compare(first, second, second)[:status]).to eq("equal")
+  end
+
+  it "notices a different failure even when failure count and exit status agree" do
+    stock = minitest(failure: "test_adds", error: "test_removes")
+    parallel = minitest(failure: "test_removes", error: "test_adds")
+    expect(described_class.compare(stock, stock, parallel)).to include(status: "different", differences: [:outcomes])
+  end
+
+  it "lists flaky failures and still compares stable failure IDs" do
+    stable = rspec(failures: ["./spec/a_spec.rb:17"])
+    flaky = rspec(failures: ["./spec/a_spec.rb:17", "'./spec/b_spec.rb[1:2]'"])
+    expect(described_class.compare(stable, flaky, stable)).to include(status: "equal",
+      flaky: {"spec/b_spec.rb[1:2] # a failing example" => [nil, "failure"]})
+    expect(described_class.compare(stable, flaky, rspec)[:status]).to eq("different")
+  end
+
+  it "expects the exact observed exit status for a flaky pass or failure" do
+    passing = rspec
+    failing = rspec(failures: ["spec/a_spec.rb:17"], exit_status: 2)
+    expect(described_class.compare(passing, failing, failing)[:status]).to eq("equal")
+    differences = described_class.compare(passing, failing, rspec(failures: ["spec/a_spec.rb:17"]))[:differences]
+    expect(differences).to eq([:exit_status])
+  end
+
+  it "blocks stock count drift that cannot be attributed to a failed example" do
+    expect(described_class.compare(rspec(count: 3), rspec(count: 2), rspec(count: 2))).to include(status: "blocked")
+  end
+
+  it "rejects partial worker completion, empty runs, and ambiguous failure reports" do
+    expect { described_class.parse("rspec", "3 examples, 0 failures\n", "worker 2 exited without an RSpec completion report", 0) }
+      .to raise_error(CorpusParity::InvalidReport, /did not complete/)
+    expect { rspec(count: 0) }.to raise_error(CorpusParity::InvalidReport, /zero tests/)
+    expect { described_class.parse("minitest", "4 runs, 3 assertions, 1 failure, 0 errors, 0 skips\n", "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /do not identify/)
+    expect { rspec(failures: ["spec/a_spec.rb:17", "spec/a_spec.rb:17"]) }
+      .to raise_error(CorpusParity::InvalidReport, /duplicate failing/)
+  end
+end

@@ -1,0 +1,134 @@
+module CorpusParity
+  class InvalidReport < StandardError; end
+
+  RSPEC_SUMMARY = /^(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?(?:, (\d+) errors? occurred outside of examples)?$/
+  MINITEST_SUMMARY = /^(\d+) runs?, (\d+) assertions?, (\d+) failures?, (\d+) errors?, (\d+) skips?$/
+
+  def self.parse(framework, stdout, stderr, status)
+    stdout, stderr = [stdout, stderr].map { |out| out.gsub(/\e\[[\d;]*m/, "").gsub("\r\n", "\n") }
+    if status.nil? || (70..79).cover?(status) || status >= 124 ||
+        [stdout, stderr].any? { |out| out.match?(/terminated abnormally|exited without an? (?:RSpec|Minitest) completion report|interrupted by SIG/i) }
+      raise InvalidReport, "command did not complete normally (exit #{status.inspect})"
+    end
+
+    case framework
+    when "rspec"
+      summaries = stdout.scan(RSPEC_SUMMARY)
+      raise InvalidReport, "expected one RSpec summary, found #{summaries.size}" unless summaries.one?
+
+      count, failures, skipped, outside_errors = summaries.first.map(&:to_i)
+      raise InvalidReport, "#{outside_errors} RSpec errors outside examples" if outside_errors.positive?
+
+      lists = stdout.split(/^Failed examples:\n/, -1)
+      raise InvalidReport, "multiple RSpec failure lists" if lists.size > 2
+
+      ids = (lists[1] || "").lines.drop_while { |line| line.strip.empty? }
+        .take_while { |line| line.start_with?("rspec ") }
+        .map do |line|
+          target, description = line.delete_prefix("rspec ").strip.split(" # ", 2)
+          target = target.delete_prefix("'").delete_suffix("'").delete_prefix("./")
+          [target, description]
+        end
+      unless ids.size == failures && ids.all? { |target, description| target.match?(/(?:\[\d+(?::\d+)*\]|:\d+)\z/) && !description.to_s.empty? }
+        raise InvalidReport, "RSpec failure list does not identify all #{failures} failures"
+      end
+
+      outcomes = ids.to_h { |target, description| ["#{target} # #{description}", "failure"] }
+      errors = 0
+    when "minitest"
+      summaries = stdout.scan(MINITEST_SUMMARY)
+      raise InvalidReport, "expected one Minitest summary, found #{summaries.size}" unless summaries.one?
+
+      count, assertions, failures, errors, skipped = summaries.first.map(&:to_i)
+      entries = stdout.scan(/^\s+\d+\) (Failure|Error):\n([^\n]+#[^\n]+)$/)
+        .map { |kind, id| [id.sub(/ \[.*:-?\d+\]:\z/, "").delete_suffix(":"), kind.downcase] }
+      unless entries.count { |_, kind| kind == "failure" } == failures && entries.count { |_, kind| kind == "error" } == errors
+        raise InvalidReport, "Minitest failure details do not identify all #{failures} failures and #{errors} errors"
+      end
+
+      outcomes = entries.to_h
+    else
+      raise ArgumentError, "unknown framework #{framework.inspect}"
+    end
+
+    raise InvalidReport, "zero tests reported" if count.zero?
+    raise InvalidReport, "reported outcome counts exceed test count" if failures + errors + skipped > count
+    raise InvalidReport, "duplicate failing test identifiers" unless outcomes.size == failures + errors
+    unless status.zero? == outcomes.empty?
+      raise InvalidReport, "exit status #{status} conflicts with reported failure outcomes"
+    end
+
+    {count: count, skipped: skipped, assertions: assertions, failures: failures, errors: errors,
+     outcomes: outcomes, exit_status: status}
+  end
+
+  def self.compare(first, second, parallel)
+    flaky = first[:outcomes].keys.union(second[:outcomes].keys).sort.filter_map do |id|
+      observed = [first[:outcomes][id], second[:outcomes][id]].uniq
+      [id, observed] if observed.size > 1
+    end.to_h
+
+    differences = []
+    %i[count skipped].each do |key|
+      if first[key] != second[key]
+        return {status: "blocked", reason: "stock #{key} changed between runs", flaky: flaky}
+      end
+      differences << key if first[key] != parallel[key]
+    end
+
+    if flaky.empty? && first[:assertions] == second[:assertions] && first[:assertions] != parallel[:assertions]
+      differences << :assertions
+    end
+
+    stable = first[:outcomes].reject { |id, _| flaky.key?(id) }
+    actual = parallel[:outcomes].reject { |id, _| flaky.key?(id) }
+    differences << :outcomes if stable != actual
+    unexpected_flaky_outcomes = flaky.keys.reject { |id| flaky.fetch(id).include?(parallel[:outcomes][id]) }
+    differences << :flaky_outcomes unless unexpected_flaky_outcomes.empty?
+
+    if first[:outcomes].empty? == second[:outcomes].empty? && first[:exit_status] != second[:exit_status]
+      return {status: "blocked", reason: "stock exit status changed without a pass/fail change", flaky: flaky}
+    end
+
+    stock_exits = [first, second].select { |run| run[:outcomes].empty? == parallel[:outcomes].empty? }
+      .map { |run| run[:exit_status] }.uniq
+    differences << :exit_status unless stock_exits.include?(parallel[:exit_status])
+
+    {status: differences.empty? ? "equal" : "different", differences: differences, flaky: flaky,
+     unexpected_flaky_outcomes: unexpected_flaky_outcomes}
+  end
+
+  def self.run(framework, serial:, parallel:, chdir:, evidence_dir:, timeout: nil)
+    results = {}
+    %w[stock-1 stock-2 plur].zip([serial, serial, parallel]).each do |label, command|
+      argv = timeout ? ["timeout", "--kill-after=20s", timeout.to_s, *command] : command
+      executable = argv.fetch(0)
+      begin
+        out = File.join(evidence_dir, "#{label}.stdout")
+        err = File.join(evidence_dir, "#{label}.stderr")
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        pid = Process.spawn([executable, executable], *argv.drop(1), chdir: chdir, out: out, err: err)
+        _, status = Process.wait2(pid)
+      rescue Errno::ENOENT, Errno::EACCES => error
+        results[label] = {command: command, reason: error.message}
+        next
+      end
+      stdout, stderr = [out, err].map { |file| File.binread(file).force_encoding("UTF-8").scrub }
+      results[label] = {command: command, exit_status: status.exitstatus, signal: status.termsig, seconds: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(3)}
+      begin
+        results[label][:report] = parse(framework, stdout, stderr, status.exitstatus)
+      rescue InvalidReport => error
+        results[label][:reason] = error.message
+      end
+    end
+
+    reports = results.values.map { |result| result[:report] }
+    verdict = if reports.all?
+      compare(*reports)
+    else
+      {status: "blocked", reason: results.filter_map { |label, result| "#{label}: #{result[:reason]}" if result[:reason] }.join("; ")}
+    end
+
+    verdict.merge(runs: results)
+  end
+end
