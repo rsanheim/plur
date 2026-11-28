@@ -186,10 +186,33 @@ for project in "${selected[@]}"; do
   project_started=true
   if ((service_count)) && ! "${active[@]}" up --detach --wait "${services[@]}" >"$CORPUS_PROJECT_EVIDENCE/services.log" 2>&1; then
     printf 'Compose service startup failed. See services.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
-  elif ! "${active[@]}" "${app_run[@]}" app "$operation" "$project" >"$CORPUS_PROJECT_EVIDENCE/coordinator.log" 2>&1; then
-    printf 'Coordinator failed. See coordinator.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
-  elif [[ ! -f "$CORPUS_PROJECT_EVIDENCE/result.json" ]]; then
-    printf 'Coordinator did not produce result.json\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+  else
+    if ((service_count)); then
+      service_images="$CORPUS_PROJECT_EVIDENCE/service-images.tsv"
+      if (
+        for service in "${services[@]}"; do
+          if ! container=$("${active[@]}" ps --quiet "$service") || [[ -z "$container" || "$container" == *$'\n'* ]]; then
+            printf 'Expected exactly one running container for %s\n' "$service" >&2
+            exit 1
+          fi
+          if ! identity=$(docker inspect --type container --format '{{if .State.Running}}{{printf "%s\t%s\t%s" (index .Config.Labels "com.docker.compose.service") .Config.Image .Image}}{{end}}' \
+              "$container") || [[ -z "$identity" ]]; then
+            printf 'Could not inspect running service %s\n' "$service" >&2
+            exit 1
+          fi
+          printf '%s\n' "$identity"
+        done
+      ) >"$service_images.pending" 2>>"$CORPUS_PROJECT_EVIDENCE/services.log"; then
+        mv "$service_images.pending" "$service_images"
+      else
+        rm -f -- "$service_images.pending"
+      fi
+    fi
+    if ! "${active[@]}" "${app_run[@]}" app "$operation" "$project" >"$CORPUS_PROJECT_EVIDENCE/coordinator.log" 2>&1; then
+      printf 'Coordinator failed. See coordinator.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    elif [[ ! -f "$CORPUS_PROJECT_EVIDENCE/result.json" ]]; then
+      printf 'Coordinator did not produce result.json\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    fi
   fi
   "${active[@]}" "${project_down[@]}" >"$CORPUS_PROJECT_EVIDENCE/cleanup.log" 2>&1
   project_started=false

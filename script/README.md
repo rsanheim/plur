@@ -65,7 +65,9 @@ compile native extensions. The launcher starts the services requested by each pr
 Each run prints its output directory under `tmp/corpus/results/`. Open `matrix.md` for the results table.
 The accompanying `matrix.json` includes the stock result twice, the plur result, exit statuses, and
 the identifiers of failing tests. Look in each project's directory for the commands,
-setup logs, and stdout and stderr from each test run. An `equal` result can include
+setup logs, and stdout and stderr from each test run. For projects with services,
+`service-images.tsv` records each running service's Compose name, image reference,
+and immutable image ID. An `equal` result can include
 matching failures. A `different` result needs investigation to determine whether the
 cause is test order, setup, or plur. A `blocked` result includes the reason the runner
 could not complete the comparison.
