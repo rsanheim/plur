@@ -34,49 +34,24 @@ projects:
     parallel: ["plur", "test/spec_*.rb", "--use", "minitest", "-n", "{workers}"]
     scope: "Minitest test/spec_*.rb; regular rake suite"
     framework: "minitest"
-  - name: "cfp-app"
-    repo: "https://github.com/rubycentral/cfp-app.git"
-    ref: "adca574dc1dcde8625401c567a8084be59617c22"
-    profile: "rails-rspec"
-    prepare:
-      - cmd: ["plur", "rails:init"]
-      - cmd: ["bin/rails", "db:create", "db:schema:load"]
-      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
-      - cmd: ["bin/rails", "assets:precompile"]
-    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    scope: "RSpec excluding spec/system"
-    env:
-      MISE_RUBY_VERSION: "4.0.10"
-      MISE_NODE_VERSION: "26.13.1"
-  - name: "growstuff"
-    # ERB interprets a literal opening delimiter even inside a YAML comment.
-    patches: ["patches/growstuff/database-comment.patch"]
-    repo: "https://github.com/Growstuff/growstuff.git"
-    ref: "2cec77b368b67b6632976c8ffc48ad936b3fa650"
-    profile: "rails-rspec"
-    env:
-      MISE_RUBY_VERSION: "4.0.10"
-      APP_DOMAIN_NAME: "localhost:3000"
-      APP_PROTOCOL: "http"
-      DEVISE_SECRET_KEY: "secret"
-      GROWSTUFF_EMAIL: "noreply@test.growstuff.org"
-      GROWSTUFF_FLICKR_KEY: "secretkey"
-      GROWSTUFF_FLICKR_SECRET: "secretsecret"
-      GROWSTUFF_SITE_NAME: "Growstuff (corpus)"
-      RAILS_SECRET_TOKEN: "supersecret"
-      MISE_NODE_VERSION: "24.19.0"
-    bundle_platforms: ["aarch64-linux", "x86_64-linux"]
-    prepare:
-      - cmd: ["yarn", "install", "--frozen-lockfile"]
-      - cmd: ["yarn", "build"]
-      - cmd: ["yarn", "build:css"]
-      - cmd: ["plur", "rails:init"]
-      - cmd: ["bin/rails", "db:create", "db:schema:load"]
-      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
-    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    scope: "RSpec excluding spec/features"
+  - name: "pundit"
+    repo: "https://github.com/varvet/pundit.git"
+    ref: "ea9e31a2d7993f038ee52b94ccc9c7411637ba89"
+    scope: "RSpec spec directory"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "spec", "-n", "{workers}"]
+  - name: "rubocop-rspec"
+    repo: "https://github.com/rubocop/rubocop-rspec.git"
+    ref: "0a35205058b3103de1ab14898597f5008747a5be"
+    scope: "RSpec spec directory"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "spec", "-n", "{workers}"]
+  - name: "dry-validation"
+    repo: "https://github.com/dry-rb/dry-validation.git"
+    ref: "3a3b0fda29c0a71b538da39425a602b02263cf9a"
+    scope: "RSpec spec directory; excludes repeated extension isolation CI tasks"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "spec", "-n", "{workers}"]
   - name: "rspec-core"
     repo: "https://github.com/rspec/rspec.git"
     ref: "9d2684bb705c849a06fcce769f0e368a4ecfb207"
@@ -87,18 +62,6 @@ projects:
     env:
       RSPEC_CI: "true"
       RSPEC_VERSION: "= 4.0.0.pre"
-  - name: "rubocop-rspec"
-    repo: "https://github.com/rubocop/rubocop-rspec.git"
-    ref: "0a35205058b3103de1ab14898597f5008747a5be"
-    scope: "RSpec spec directory"
-    serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
-  - name: "pundit"
-    repo: "https://github.com/varvet/pundit.git"
-    ref: "ea9e31a2d7993f038ee52b94ccc9c7411637ba89"
-    scope: "RSpec spec directory"
-    serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
   - name: "faker"
     repo: "https://github.com/faker-ruby/faker.git"
     ref: "702f22db58735e5607084b25fa3a45661014f6c7"
@@ -106,12 +69,6 @@ projects:
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test"]
     parallel: ["plur", "test/**/**/test*.rb", "--use", "minitest", "-n", "{workers}"]
-  - name: "dry-validation"
-    repo: "https://github.com/dry-rb/dry-validation.git"
-    ref: "3a3b0fda29c0a71b538da39425a602b02263cf9a"
-    scope: "RSpec spec directory; excludes repeated extension isolation CI tasks"
-    serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
   - name: "rails-activesupport"
     repo: "https://github.com/rails/rails.git"
     ref: "5888defcb36251e55e944c27476556a40a17e258"
@@ -167,6 +124,21 @@ projects:
       PARALLEL_WORKERS: "1"
       MT_CPU: "1"
       BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
+  - name: "cfp-app"
+    repo: "https://github.com/rubycentral/cfp-app.git"
+    ref: "adca574dc1dcde8625401c567a8084be59617c22"
+    profile: "rails-rspec"
+    prepare:
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["bin/rails", "assets:precompile"]
+    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    scope: "RSpec excluding spec/system"
+    env:
+      MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "26.13.1"
   - name: "lobsters"
     repo: "https://github.com/lobsters/lobsters.git"
     ref: "959521a6fb88228e3147b8aec31a9e4a1b16d942"
@@ -184,23 +156,6 @@ projects:
     post_checkout: "cp .github/workflows/check/* config/ && cp config/database.yml.sample config/database.yml"
     patches: ["patches/lobsters/database.patch"]
     services: []
-  - name: "rubygems-org"
-    repo: "https://github.com/rubygems/rubygems.org.git"
-    ref: "8d4623e862281eedeed537a606bd95e783ebf410"
-    scope: "Minitest test/models; excludes system tests"
-    serial: ["bin/rails", "test", "test/models"]
-    parallel: ["plur", "test/models/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
-    env:
-      RAILS_ENV: "test"
-      PARALLEL_WORKERS: "1"
-      MT_CPU: "1"
-      MISE_RUBY_VERSION: "4.0.10"
-    services: ["postgres"]
-    prepare:
-      - cmd: ["plur", "rails:init"]
-      - cmd: ["bin/rails", "db:create", "db:schema:load"]
-      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
-    framework: "minitest"
   - name: "alonetone"
     repo: "https://github.com/sudara/alonetone.git"
     ref: "0daf883e28079e647502b6faa27243df67a81321"
@@ -234,18 +189,70 @@ projects:
     tools: ["ruby", "node"]
     yarn: "1.22.22"
     post_checkout: "cp config/database.example.yml config/database.yml"
-  - name: "discourse"
-    repo: "https://github.com/discourse/discourse.git"
-    ref: "ac77474119d494def39d3f7d24487d1cddfbac04"
-    scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
-    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+  - name: "rubygems-org"
+    repo: "https://github.com/rubygems/rubygems.org.git"
+    ref: "8d4623e862281eedeed537a606bd95e783ebf410"
+    scope: "Minitest test/models; excludes system tests"
+    serial: ["bin/rails", "test", "test/models"]
+    parallel: ["plur", "test/models/**/*_test.rb", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
-    services: ["postgres", "redis"]
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      MISE_RUBY_VERSION: "4.0.10"
+    services: ["postgres"]
+    post_checkout: "cp config/database.yml.sample config/database.yml"
     prepare:
-      - cmd: ["bin/rake", "db:create", "db:migrate"]
-      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:migrate"]
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+    framework: "minitest"
+  - name: "growstuff"
+    # ERB interprets a literal opening delimiter even inside a YAML comment.
+    patches: ["patches/growstuff/database-comment.patch"]
+    repo: "https://github.com/Growstuff/growstuff.git"
+    ref: "2cec77b368b67b6632976c8ffc48ad936b3fa650"
+    profile: "rails-rspec"
+    env:
+      MISE_RUBY_VERSION: "4.0.10"
+      APP_DOMAIN_NAME: "localhost:3000"
+      APP_PROTOCOL: "http"
+      DEVISE_SECRET_KEY: "secret"
+      GROWSTUFF_EMAIL: "noreply@test.growstuff.org"
+      GROWSTUFF_FLICKR_KEY: "secretkey"
+      GROWSTUFF_FLICKR_SECRET: "secretsecret"
+      GROWSTUFF_SITE_NAME: "Growstuff (corpus)"
+      RAILS_SECRET_TOKEN: "supersecret"
+      MISE_NODE_VERSION: "24.19.0"
+    bundle_platforms: ["aarch64-linux", "x86_64-linux"]
+    prepare:
+      - cmd: ["yarn", "install", "--frozen-lockfile"]
+      - cmd: ["yarn", "build"]
+      - cmd: ["yarn", "build:css"]
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    scope: "RSpec excluding spec/features"
+  - name: "solidus"
+    repo: "https://github.com/solidusio/solidus.git"
+    ref: "de18c02ecade47087c82c3f8c8f785142fcd79e1"
+    scope: "Solidus core RSpec suite; SQLite adapter"
+    serial: ["bundle", "exec", "rspec"]
+    parallel: ["plur", "--first-is-1", "-n", "{workers}"]
+    subdir: "core"
+    patches: ["patches/solidus/worker-databases.patch"]
+    services: []
+    env:
+      MISE_RUBY_VERSION: "3.4.13"
+      RAILS_ENV: "test"
+      DB: "sqlite"
+      BUNDLE_WITHOUT: "lint release"
+      RAILS_VERSION: "~> 8.0"
+    prepare:
+      - cmd: ["bundle", "exec", "rake", "test_app"]
+      - cmd: ["plur", "rake", "--first-is-1", "-n", "{workers}", "test_app"]
   - name: "mastodon"
     repo: "https://github.com/mastodon/mastodon.git"
     ref: "b883ea22f980049fbcde03bd4e4e82a7bc22470f"
@@ -310,24 +317,6 @@ projects:
       - cmd: ["plur", "rails:init"]
       - cmd: ["bin/rails", "db:create", "db:schema:load"]
       - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
-  - name: "solidus"
-    repo: "https://github.com/solidusio/solidus.git"
-    ref: "de18c02ecade47087c82c3f8c8f785142fcd79e1"
-    scope: "Solidus core RSpec suite; SQLite adapter"
-    serial: ["bundle", "exec", "rspec"]
-    parallel: ["plur", "--first-is-1", "-n", "{workers}"]
-    subdir: "core"
-    patches: ["patches/solidus/worker-databases.patch"]
-    services: []
-    env:
-      MISE_RUBY_VERSION: "3.4.13"
-      RAILS_ENV: "test"
-      DB: "sqlite"
-      BUNDLE_WITHOUT: "lint release"
-      RAILS_VERSION: "~> 8.0"
-    prepare:
-      - cmd: ["bundle", "exec", "rake", "test_app"]
-      - cmd: ["plur", "rake", "--first-is-1", "-n", "{workers}", "test_app"]
   - name: "gumroad"
     repo: "https://github.com/antiwork/gumroad.git"
     ref: "0aaf779fe547784619b05a9fbc7ddd4a8aed0331"
@@ -355,6 +344,19 @@ projects:
       -
         cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
     patches: ["patches/gumroad/database.patch"]
+  - name: "discourse"
+    repo: "https://github.com/discourse/discourse.git"
+    ref: "ac77474119d494def39d3f7d24487d1cddfbac04"
+    scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
+    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    env:
+      RAILS_ENV: "test"
+    services: ["postgres", "redis"]
+    prepare:
+      - cmd: ["bin/rake", "db:create", "db:migrate"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:migrate"]
+  # This project also measures wall time after the parity comparison.
   - name: "rubocop"
     repo: "https://github.com/rubocop/rubocop.git"
     ref: "37bf5ade07fac82275840181a351bc5d934a9af1"

@@ -14,6 +14,7 @@ FROM ${MISE_IMAGE} AS runtime
 USER root
 ARG TARGETARCH
 ARG HYPERFINE_VERSION=1.19.0
+# Mastodon builds ICU and IDN extensions. RuboCop starts a server and inspects it with ps.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential default-libmysqlclient-dev libffi-dev libicu-dev libidn-dev libpq-dev libreadline-dev libsqlite3-dev libssl-dev libvips-dev \
     libxml2-dev libyaml-dev patch pkg-config procps ruby tzdata xz-utils zlib1g-dev \
