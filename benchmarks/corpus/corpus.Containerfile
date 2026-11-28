@@ -10,14 +10,26 @@ ARG PLUR_REV=unknown
 RUN CGO_ENABLED=0 mise exec "go@$(awk '$1 == "go" { print $2 }' go.mod)" -- \
     go build -ldflags="-X github.com/rsanheim/plur/internal/buildinfo.Commit=$PLUR_REV" -mod=readonly -trimpath -buildvcs=false -o /out/plur .
 
+FROM ${MISE_IMAGE} AS coordinator
+USER root
+ENV MISE_RUBY_COMPILE=false
+RUN mise install-into ruby@3.4.13 /opt/corpus-ruby
+
 FROM ${MISE_IMAGE} AS runtime
 USER root
 ARG TARGETARCH
 ARG HYPERFINE_VERSION=1.19.0
 # Mastodon builds ICU and IDN extensions. RuboCop starts a server and inspects it with ps.
+# Active Support tests use legacy zone identifiers such as US/Eastern.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential default-libmysqlclient-dev libffi-dev libicu-dev libidn-dev libpq-dev libreadline-dev libsqlite3-dev libssl-dev libvips-dev \
-    libxml2-dev libyaml-dev patch pkg-config procps ruby tzdata xz-utils zlib1g-dev \
+    libxml2-dev libyaml-dev patch pkg-config procps tzdata tzdata-legacy xz-utils zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
+# Rails SQL schema dumps need psql; Rugged builds its native library with CMake.
+RUN apt-get update && apt-get install -y --no-install-recommends cmake postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+# Action Pack preloads Selenium drivers for Chromium and Firefox, including on arm64.
+RUN apt-get update && apt-get install -y --no-install-recommends chromium chromium-driver firefox-esr \
     && rm -rf /var/lib/apt/lists/*
 RUN case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 1 ;; esac \
     && name="hyperfine-v${HYPERFINE_VERSION}-${arch}-unknown-linux-gnu" \
@@ -26,5 +38,6 @@ RUN case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 1
     && install "/tmp/${name}/hyperfine" /usr/local/bin/hyperfine \
     && rm -rf "/tmp/${name}" /tmp/hyperfine.tar.gz
 RUN install -d -m 1777 /mise /mise/cache /mise/config /mise/installs /mise/shims /bundle /home/corpus
+COPY --from=coordinator /opt/corpus-ruby /opt/corpus-ruby
 COPY --from=build /out/plur /opt/plur/bin/plur
 ENV MISE_RUBY_COMPILE=false LANG=C.UTF-8 HOME=/home/corpus PATH=/opt/plur/bin:/mise/yarn/bin:$PATH

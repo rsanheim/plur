@@ -1,7 +1,7 @@
 x-coordinator: &coordinator
   image: ${CORPUS_IMAGE}
   user: "${CORPUS_UID}:${CORPUS_GID}"
-  entrypoint: ["/usr/bin/ruby", "/opt/plur/benchmarks/corpus-runner.rb"]
+  entrypoint: ["/opt/corpus-ruby/bin/ruby", "/opt/plur/benchmarks/corpus-runner.rb"]
   tmpfs:
     - /home/corpus:mode=1777
   environment: &coordinates

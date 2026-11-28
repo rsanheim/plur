@@ -56,9 +56,11 @@ Use `--provision-only` to check setup and write a separate provisioning report.
 Pass project names to select a subset, for example `script/bench-suite --corpus rack backspin`.
 The command builds the Linux binary from the checkout, fetches the commits in
 `benchmarks/corpus.yml`, and runs each project in turn. Each entry describes the suite
-or subset used by both runners. Mise installs precompiled project Rubies into persistent
-Docker volumes. Use `--cold` to allocate fresh caches and remove them after each project. A missing binary for the requested architecture fails setup. Some gems
-still compile native extensions. The launcher starts only the databases and Redis instances requested by the selected projects.
+or subset used by both runners. The image includes a precompiled mise Ruby for the
+coordinator. Mise installs each project's pinned Ruby from a binary archive and reuses
+it from a persistent Docker volume. A missing archive for the architecture fails setup.
+Use `--cold` to allocate fresh caches and remove them after each project. Some gems
+compile native extensions. The launcher starts the services requested by each project.
 
 Each run prints its output directory under `tmp/corpus/results/`. Open `matrix.md` for the results table.
 The accompanying `matrix.json` includes the stock result twice, the plur result, exit statuses, and
