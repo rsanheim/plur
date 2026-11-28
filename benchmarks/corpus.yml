@@ -1,3 +1,4 @@
+# Verbose Plur output records the files and environment assigned to each worker.
 defaults:
   container: true
   workers: 4
@@ -8,7 +9,7 @@ defaults:
 profiles:
   gem-rspec:
     serial: ["bundle", "exec", "rspec"]
-    parallel: ["plur", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "-n", "{workers}"]
   rails-rspec:
     services: ["postgres"]
     tools: ["ruby", "node"]
@@ -31,7 +32,7 @@ projects:
       MISE_RUBY_VERSION: "3.4.13"
       CI: "true"
     serial: ["bundle", "exec", "rake", "test:regular"]
-    parallel: ["plur", "test/spec_*.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/spec_*.rb", "--use", "minitest", "-n", "{workers}"]
     scope: "Minitest test/spec_*.rb; regular rake suite"
     framework: "minitest"
   - name: "pundit"
@@ -39,26 +40,26 @@ projects:
     ref: "ea9e31a2d7993f038ee52b94ccc9c7411637ba89"
     scope: "RSpec spec directory"
     serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
   - name: "rubocop-rspec"
     repo: "https://github.com/rubocop/rubocop-rspec.git"
     ref: "0a35205058b3103de1ab14898597f5008747a5be"
     scope: "RSpec spec directory"
     serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
   - name: "dry-validation"
     repo: "https://github.com/dry-rb/dry-validation.git"
     ref: "3a3b0fda29c0a71b538da39425a602b02263cf9a"
     scope: "RSpec spec directory; excludes repeated extension isolation CI tasks"
     serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
   - name: "rspec-core"
     repo: "https://github.com/rspec/rspec.git"
     ref: "9d2684bb705c849a06fcce769f0e368a4ecfb207"
     subdir: "rspec-core"
     scope: "RSpec specs in rspec-core; excludes Cucumber and CI one-by-one runs"
     serial: ["bundle", "exec", "rspec", "spec"]
-    parallel: ["plur", "spec", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
     env:
       RSPEC_CI: "true"
       RSPEC_VERSION: "= 4.0.0.pre"
@@ -68,7 +69,7 @@ projects:
     scope: "Minitest test/**/**/test*.rb; upstream test task"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test"]
-    parallel: ["plur", "test/**/**/test*.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/**/**/test*.rb", "--use", "minitest", "-n", "{workers}"]
   - name: "rails-activesupport"
     repo: "https://github.com/rails/rails.git"
     ref: "5888defcb36251e55e944c27476556a40a17e258"
@@ -77,7 +78,7 @@ projects:
     scope: "Active Support test task; upstream skips memcached tests without a memcached server"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test"]
-    parallel: ["plur", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     env:
       REDIS_URLS: "redis://redis:6379/0,redis://redis:6379/1"
       RAILS_MINITEST_PLUGIN: "true"
@@ -91,7 +92,7 @@ projects:
     scope: "Minitest test directory of Rails component"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test"]
-    parallel: ["plur", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     env:
       RAILS_MINITEST_PLUGIN: "true"
       PARALLEL_WORKERS: "1"
@@ -104,7 +105,7 @@ projects:
     scope: "Action View template tests; upstream test:template task"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test:template"]
-    parallel: ["plur", "test/template/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/template/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     env:
       RAILS_MINITEST_PLUGIN: "true"
       PARALLEL_WORKERS: "1"
@@ -117,7 +118,7 @@ projects:
     scope: "Active Record Arel tests; upstream test:arel task"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test:arel"]
-    parallel: ["plur", "test/cases/arel/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/cases/arel/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
     services: []
     env:
       RAILS_MINITEST_PLUGIN: "true"
@@ -134,7 +135,7 @@ projects:
       - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
       - cmd: ["bin/rails", "assets:precompile"]
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     scope: "RSpec excluding spec/system"
     env:
       MISE_RUBY_VERSION: "4.0.10"
@@ -144,7 +145,7 @@ projects:
     ref: "959521a6fb88228e3147b8aec31a9e4a1b16d942"
     scope: "Upstream full RSpec suite; four SQLite databases per worker"
     serial: ["bundle", "exec", "rspec"]
-    parallel: ["plur", "--first-is-1", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "4.0.10"
@@ -161,7 +162,7 @@ projects:
     ref: "0daf883e28079e647502b6faa27243df67a81321"
     scope: "Upstream normal RSpec suite, excludes spec/features"
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    parallel: ["plur", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "4.0.10"
@@ -194,7 +195,7 @@ projects:
     ref: "8d4623e862281eedeed537a606bd95e783ebf410"
     scope: "Minitest test/models; excludes system tests"
     serial: ["bin/rails", "test", "test/models"]
-    parallel: ["plur", "test/models/**/*_test.rb", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/models/**/*_test.rb", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
       PARALLEL_WORKERS: "1"
@@ -233,14 +234,14 @@ projects:
       - cmd: ["bin/rails", "db:create", "db:schema:load"]
       - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
     scope: "RSpec excluding spec/features"
   - name: "solidus"
     repo: "https://github.com/solidusio/solidus.git"
     ref: "de18c02ecade47087c82c3f8c8f785142fcd79e1"
     scope: "Solidus core RSpec suite; SQLite adapter"
     serial: ["bundle", "exec", "rspec"]
-    parallel: ["plur", "--first-is-1", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}"]
     subdir: "core"
     patches: ["patches/solidus/worker-databases.patch"]
     services: []
@@ -258,7 +259,7 @@ projects:
     ref: "b883ea22f980049fbcde03bd4e4e82a7bc22470f"
     scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
     serial: ["bin/rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
       DB_HOST: "postgres"
@@ -276,7 +277,7 @@ projects:
     ref: "4dd934842ed926a3d40963465117def51cd0392b"
     scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "3.4.13"
@@ -291,7 +292,7 @@ projects:
     ref: "71d4829cd2f471dbaf9bf94a33a3e6411c5df9d9"
     scope: "RSpec spec directory excluding browser feature specs"
     serial: ["bundle", "exec", "rspec", "spec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    parallel: ["plur", "spec", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "4.0.10"
@@ -305,14 +306,17 @@ projects:
     ref: "069ef4f92c51bb012522adfa28751b6d20f510c3"
     scope: "RSpec spec/models only"
     serial: ["bundle", "exec", "rspec", "spec/models"]
-    parallel: ["plur", "spec/models", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
+      MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "24.22.2"
       PGHOST: "postgres"
       REDIS_URL: "redis://redis:6379"
       TZ: "America/Chicago"
       CI_WITHOUT_SECRETS: "true"
     services: ["postgres", "redis"]
+    tools: ["ruby", "node"]
     prepare:
       - cmd: ["plur", "rails:init"]
       - cmd: ["bin/rails", "db:create", "db:schema:load"]
@@ -322,7 +326,7 @@ projects:
     ref: "0aaf779fe547784619b05a9fbc7ddd4a8aed0331"
     scope: "RSpec spec/models only; excludes separate Rails tests"
     serial: ["bin/rspec", "spec/models"]
-    parallel: ["plur", "spec/models", "--first-is-1", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
     env:
       RAILS_ENV: "test"
       DISABLE_SPRING: "1"
@@ -349,7 +353,7 @@ projects:
     ref: "ac77474119d494def39d3f7d24487d1cddfbac04"
     scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
       RAILS_ENV: "test"
     services: ["postgres", "redis"]
