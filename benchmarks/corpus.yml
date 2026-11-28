@@ -297,21 +297,25 @@ projects:
   - name: "chatwoot"
     repo: "https://github.com/chatwoot/chatwoot.git"
     ref: "4dd934842ed926a3d40963465117def51cd0392b"
-    scope: "All RSpec files under spec/models; excludes spec/enterprise/models"
-    serial: ["bundle", "exec", "rspec", "spec/models"]
-    parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
-    timeout: 2400
+    scope: "Full RSpec spec directory, including spec/enterprise, with upstream default filters"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "--first-is-1", "-n", "{workers}"]
+    timeout: 7200
     env:
       RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
       CORPUS_REDIS_MODE: "single"
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "3.4.13"
+      MISE_NODE_VERSION: "24.22.1"
+      MISE_PNPM_VERSION: "10.2.0"
     services: ["pgvector", "redis"]
-    tools: ["ruby", "node"]
+    tools: ["ruby", "node", "pnpm"]
     prepare:
       - cmd: ["plur", "rails:init"]
       - cmd: ["bin/rails", "db:create", "db:schema:load"]
       - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["pnpm", "install", "--frozen-lockfile"]
+      - cmd: ["bin/vite", "build", "--mode", "test"]
   - name: "openfoodnetwork"
     repo: "https://github.com/openfoodfoundation/openfoodnetwork.git"
     ref: "71d4829cd2f471dbaf9bf94a33a3e6411c5df9d9"
