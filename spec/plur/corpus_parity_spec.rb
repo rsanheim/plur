@@ -127,6 +127,43 @@ RSpec.describe CorpusParity do
     expect(described_class.compare(rspec(count: 3), rspec(count: 2), rspec(count: 2))).to include(status: "blocked")
   end
 
+  it "applies and records only the declared second-stock overrides" do
+    ENV["POSTGRES_DATABASE"] = "stock"
+    ENV["AMBIENT_FIXTURE"] = "not a declared override"
+    command = [RbConfig.ruby, "-rjson", "-e", <<~RUBY]
+      puts JSON.generate(ENV.values_at("POSTGRES_DATABASE", "TEST_ENV_NUMBER", "AMBIENT_FIXTURE"))
+      puts "3 examples, 0 failures"
+    RUBY
+    Dir.mktmpdir("corpus-stock-env-", ROOT_PATH.join("tmp")) do |dir|
+      result = described_class.run("rspec", serial: command, parallel: command,
+        chdir: dir, evidence_dir: dir, stock_2_env: {"POSTGRES_DATABASE" => "stock2"})
+      expect(result.fetch(:status)).to eq("equal")
+      result.fetch(:runs).each do |label, run|
+        database = (label == "stock-2") ? "stock2" : "stock"
+        expect(JSON.parse(File.foreach(File.join(dir, "#{label}.stdout")).first)).to eq([database, nil, "not a declared override"])
+        if label == "stock-2"
+          expect(run.fetch(:env)).to eq("POSTGRES_DATABASE" => "stock2")
+        else
+          expect(run).not_to have_key(:env)
+        end
+      end
+    end
+  end
+
+  it "inherits the same environment for all commands when no stock override is configured" do
+    ENV["POSTGRES_DATABASE"] = "stock"
+    command = [RbConfig.ruby, "-e", 'puts ENV.fetch("POSTGRES_DATABASE"); puts "3 examples, 0 failures"']
+    Dir.mktmpdir("corpus-stock-env-", ROOT_PATH.join("tmp")) do |dir|
+      result = described_class.run("rspec", serial: command, parallel: command,
+        chdir: dir, evidence_dir: dir)
+      expect(result.fetch(:status)).to eq("equal")
+      result.fetch(:runs).each do |label, run|
+        expect(File.foreach(File.join(dir, "#{label}.stdout")).first).to eq("stock\n")
+        expect(run).not_to have_key(:env)
+      end
+    end
+  end
+
   it "blocks an invalid seeded comparison before invoking the commands" do
     Dir.mktmpdir("corpus-seed-", ROOT_PATH.join("tmp")) do |dir|
       result = described_class.run("rspec", serial: %w[bundle exec rspec], parallel: ["plur"],

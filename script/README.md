@@ -72,6 +72,10 @@ matching failures. A `different` result needs investigation to determine whether
 cause is test order, setup, or plur. A `blocked` result includes the reason the runner
 could not complete the comparison.
 
+Projects whose stock suite leaves data behind can set `stock_2_env` to point
+the second stock command at separately prepared test services or databases.
+Its entry in `result.json` records the environment overrides.
+
 The Minitest comparison checks assertion totals when the stock totals agree.
 If the stock runs have identical failure outcomes and different assertion totals,
 the result is `blocked` unless another metric establishes a difference. When

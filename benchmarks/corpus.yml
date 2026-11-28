@@ -301,6 +301,9 @@ projects:
     serial: ["bundle", "exec", "rspec", "spec"]
     parallel: ["plur", "--verbose", "spec", "--first-is-1", "-n", "{workers}"]
     timeout: 7200
+    stock_2_env:
+      POSTGRES_DATABASE: "chatwoot_test_stock2"
+      CORPUS_STOCK_ROLE: "63"
     env:
       RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
       CORPUS_REDIS_MODE: "single"
@@ -311,11 +314,12 @@ projects:
       MISE_PNPM_VERSION: "10.2.0"
     services: ["pgvector", "redis", "opensearch2"]
     localhost_service: "opensearch2"
-    patches: ["patches/chatwoot/search-index.patch"]
+    patches: ["patches/chatwoot/search-index.patch", "patches/chatwoot/storage.patch"]
     tools: ["ruby", "node", "pnpm"]
     prepare:
       - cmd: ["plur", "rails:init"]
       - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["env", "POSTGRES_DATABASE=chatwoot_test_stock2", "CORPUS_STOCK_ROLE=63", "bin/rails", "db:create", "db:schema:load"]
       - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
       - cmd: ["pnpm", "install", "--frozen-lockfile"]
       - cmd: ["bin/vite", "build", "--mode", "test"]

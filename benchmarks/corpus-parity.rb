@@ -139,7 +139,7 @@ module CorpusParity
     {command: command, reason: error.message}
   end
 
-  def self.run(framework, serial:, parallel:, chdir:, evidence_dir:, timeout: nil, replay: nil)
+  def self.run(framework, serial:, parallel:, chdir:, evidence_dir:, timeout: nil, replay: nil, stock_2_env: {})
     stock_commands = [serial, serial]
     if replay
       replay = CorpusRSpecReplay.new(framework, serial: serial, parallel: parallel, chdir: chdir, evidence_dir: evidence_dir, **replay)
@@ -149,10 +149,15 @@ module CorpusParity
       stock_commands = replay.stock_commands
       parallel = replay.parallel
     end
-    results = %w[stock-1 stock-2 plur].zip([*stock_commands, parallel]).to_h do |label, command|
-      env = (label == "plur" && replay) ? replay.env : {}
+    commands = [
+      ["stock-1", stock_commands.first, {}],
+      ["stock-2", stock_commands.last, stock_2_env],
+      ["plur", parallel, replay&.env || {}]
+    ]
+    results = commands.to_h do |label, command, env|
       [label, capture(framework, label, command, chdir: chdir, evidence_dir: evidence_dir, timeout: timeout, env: env)]
     end
+    results.fetch("stock-2")[:env] = stock_2_env unless stock_2_env.empty?
 
     reports = results.values.map { |result| result[:report] }
     verdict = if reports.all?

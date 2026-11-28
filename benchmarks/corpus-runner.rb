@@ -154,7 +154,8 @@ when "run", "provision"
       end
       result.merge!(CorpusParity.run(project.fetch("framework", "rspec"),
         serial: expand.call(project.fetch("serial")), parallel: expand.call(project.fetch("parallel")),
-        chdir: Dir.pwd, evidence_dir: evidence, timeout: project.fetch("timeout", 1200), replay: replay).transform_keys(&:to_s))
+        chdir: Dir.pwd, evidence_dir: evidence, timeout: project.fetch("timeout", 1200), replay: replay,
+        stock_2_env: project.fetch("stock_2_env", {}).transform_values { |value| value&.to_s }).transform_keys(&:to_s))
       if project["commands"]
         params = project.fetch("parameter-lists", []).flat_map { |list| ["--parameter-list", list.fetch("var"), list.fetch("values").to_s] }
         run_step.call("hyperfine", "hyperfine", "--shell", "none", "--show-output", "--warmup", project.fetch("warmup", 1).to_s,
