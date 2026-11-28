@@ -170,7 +170,7 @@ projects:
       MISE_NODE_VERSION: "24.19.0"
     prepare:
       -
-        cmd: ["bin/rails", "setup:touch_js"]
+        cmd: ["bin/rails", "setup:copy_config", "setup:touch_js"]
       -
         cmd: ["yarn", "install", "--frozen-lockfile"]
       -
