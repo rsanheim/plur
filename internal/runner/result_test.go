@@ -53,7 +53,7 @@ func TestBuildTestSummary(t *testing.T) {
 	assert := assert.New(t)
 	assert.Equal(15, summary.TotalExamples)
 	assert.Equal(2, summary.TotalFailures, "total failures")
-	assert.Len(summary.AllFailures, 2, "failure details")
+	assert.Len(summary.FailuresWithoutReruns, 2, "failure details")
 
 	assert.Equal(wallTime, summary.WallTime, "wall time")
 	assert.Equal(75*time.Millisecond, summary.TotalFileLoadTime, "file load time should be the max of all workers")
@@ -61,6 +61,21 @@ func TestBuildTestSummary(t *testing.T) {
 	assert.Equal(1, summary.ExitCode)
 
 	assert.Len(summary.ErroredFiles, 1, "errored files")
+}
+
+func TestBuildTestSummaryCombinesWorkerRerunsAndFallsBack(t *testing.T) {
+	first := types.TestCaseNotification{Event: types.TestFailed, FilePath: "spec/a_spec.rb", LineNumber: 4}
+	second := types.TestCaseNotification{Event: types.TestFailed, FilePath: "spec/b_spec.rb", LineNumber: 7}
+	third := types.TestCaseNotification{Event: types.TestFailed, FilePath: "spec/c_spec.rb", LineNumber: 9}
+	results := []WorkerResult{
+		{Tests: []types.TestCaseNotification{first}, FormattedSummary: "1 example, 1 failure\n\nFailed examples:\n\nrspec './spec/a_spec.rb[1:1]' # a\n"},
+		{Tests: []types.TestCaseNotification{second}},
+		{Tests: []types.TestCaseNotification{third}, FormattedSummary: "1 example, 1 failure\n\nFailed examples:\n\n\x1b[31mrspec ./spec/c_spec.rb:9\x1b[0m # c"},
+	}
+
+	summary := BuildTestSummary(results, 0)
+	assert.Equal(t, "rspec './spec/a_spec.rb[1:1]' # a\n\x1b[31mrspec ./spec/c_spec.rb:9\x1b[0m # c\n", summary.FormattedRerunCommands)
+	assert.Equal(t, []types.TestCaseNotification{second}, summary.FailuresWithoutReruns)
 }
 
 func TestBuildTestSummaryNoFailures(t *testing.T) {
@@ -82,7 +97,7 @@ func TestBuildTestSummaryNoFailures(t *testing.T) {
 	assert.Equal(t, 15, summary.TotalExamples)
 	assert.Equal(t, 0, summary.TotalFailures)
 	assert.Zero(t, summary.ExitCode)
-	assert.Empty(t, summary.AllFailures, "should have no failures")
+	assert.Empty(t, summary.FailuresWithoutReruns, "should have no failures")
 	assert.Empty(t, summary.ErroredFiles, "should have no errored files")
 	assert.Empty(t, summary.FormattedSummary, "summary with multiple results should be empty")
 }
