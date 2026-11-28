@@ -60,6 +60,7 @@ export CORPUS_RUN_ID
 export CORPUS_IMAGE="plur-corpus:$CORPUS_RUN_ID"
 export CORPUS_CONTROL_EVIDENCE="$evidence"
 export CORPUS_PROJECT_CHECKOUT="$stage" CORPUS_PROJECT_EVIDENCE="$stage"
+export CORPUS_CONTAINER_CHECKOUT=/workspace/checkout
 export CORPUS_MISE_VOLUME=unused CORPUS_BUNDLE_VOLUME=unused
 
 compose=(docker compose -f "$stage/compose.yaml")
@@ -118,7 +119,7 @@ fi
 
 selected=()
 while IFS= read -r project; do
-  if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ || -e "$evidence/$project" ]]; then
+  if [[ ! "$project" =~ ^[a-z0-9][a-z0-9-]*$ || -e "$evidence/$project" ]]; then
     printf 'Invalid or duplicate project name %s\n' "$project" >&2
     exit 1
   fi
@@ -130,6 +131,7 @@ for project in "${selected[@]}"; do
   printf 'Running %s\n' "$project"
   export CORPUS_PROJECT_EVIDENCE="$evidence/$project"
   export CORPUS_PROJECT_CHECKOUT="$CORPUS_PROJECT_EVIDENCE/checkout"
+  export CORPUS_CONTAINER_CHECKOUT="/workspace/$project"
   export CORPUS_MISE_VOLUME="plur-corpus-mise-$CORPUS_IMAGE_ARCH-$project"
   export CORPUS_BUNDLE_VOLUME="plur-corpus-bundle-$CORPUS_IMAGE_ARCH-$project"
   if "$cold"; then

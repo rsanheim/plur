@@ -7,7 +7,7 @@ x-coordinator: &coordinator
   environment: &coordinates
     CORPUS_MANIFEST: /manifest.yml
     CORPUS_EVIDENCE: /evidence
-    CORPUS_CHECKOUT: /workspace
+    CORPUS_CHECKOUT: ${CORPUS_CONTAINER_CHECKOUT}
     CORPUS_PLUR_REV: ${CORPUS_PLUR_REV:-unknown}
     CORPUS_RUN_ID: ${CORPUS_RUN_ID}
     CORPUS_HOST_NAME: ${CORPUS_HOST_NAME}
@@ -36,12 +36,12 @@ services:
         target: /evidence
   app:
     <<: *coordinator
-    working_dir: /workspace
+    working_dir: ${CORPUS_CONTAINER_CHECKOUT}
     environment:
       <<: *coordinates
       BUNDLE_PATH: /bundle
       MISE_YES: "1"
-      MISE_TRUSTED_CONFIG_PATHS: /workspace
+      MISE_TRUSTED_CONFIG_PATHS: ${CORPUS_CONTAINER_CHECKOUT}
       MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: ruby,node
       YARN_CACHE_FOLDER: /mise/cache/yarn
     volumes:
@@ -58,7 +58,7 @@ services:
         target: /evidence
       - type: bind
         source: ${CORPUS_PROJECT_CHECKOUT}
-        target: /workspace
+        target: ${CORPUS_CONTAINER_CHECKOUT}
       - mise:/mise
       - bundle:/bundle
   mysql:
