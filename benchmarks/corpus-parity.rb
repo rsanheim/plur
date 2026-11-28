@@ -4,6 +4,7 @@ module CorpusParity
   class InvalidReport < StandardError; end
 
   RSPEC_SUMMARY = /^(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?(?:, (\d+) errors? occurred outside of examples)?$/
+  RSPEC_FAILURE_LIST_FOOTER = /\n[ \t]*\n(?=Randomized with seed \d+$|Finished in .*? \(files took .*? to load\)$|Coverage report generated for |Stopped processing SimpleCov|#{RSPEC_SUMMARY})/
   MINITEST_SUMMARY = /^(\d+) runs?, (\d+) assertions?, (\d+) failures?, (\d+) errors?, (\d+) skips?$/
   TEST_UNIT_SUMMARY = /^(\d+) tests?, \d+ assertions?, (\d+) failures?, (\d+) errors?, \d+ pendings?, \d+ omissions?, \d+ notifications?$/
 
@@ -25,14 +26,19 @@ module CorpusParity
       lists = stdout.split(/^Failed examples:\n/, -1)
       raise InvalidReport, "multiple RSpec failure lists" if lists.size > 2
 
-      ids = (lists[1] || "").lines.drop_while { |line| line.strip.empty? }
-        .take_while { |line| line.start_with?("rspec ") }
-        .map do |line|
-          target, description = line.delete_prefix("rspec ").strip.split(" # ", 2)
-          target = target.delete_prefix("'").delete_suffix("'").delete_prefix("./")
-          [target, description]
-        end
-      unless ids.size == failures && ids.all? { |target, description| target.match?(/(?:\[\d+(?::\d+)*\]|:\d+)\z/) && !description.to_s.empty? }
+      list = lists[1].to_s.lstrip.split(RSPEC_FAILURE_LIST_FOOTER, 2).first.to_s
+      # A blank line can occur inside a description. An unindented block after
+      # it, other than the next rerun or a known footer, has no reliable boundary.
+      if list.match?(/\n[ \t]*\n(?!rspec )(?=\S)/)
+        raise InvalidReport, "ambiguous text after an RSpec failure record"
+      end
+      ids = list.split(/(?=^rspec )/).map do |record|
+        command, _, description = record.partition(" # ")
+        target = command.start_with?("rspec ") ? command.delete_prefix("rspec ") : ""
+        description = "" if description.match?(/\A[ \t]*\n[ \t]*\n/)
+        [target.delete_prefix("'").delete_suffix("'").delete_prefix("./"), description.split.join(" ")]
+      end
+      unless ids.size == failures && ids.all? { |target, description| target.match?(/\A[^\n]+(?:\[\d+(?::\d+)*\]|:\d+)\z/) && !description.to_s.empty? }
         raise InvalidReport, "RSpec failure list does not identify all #{failures} failures"
       end
 

@@ -173,6 +173,57 @@ RSpec.describe CorpusParity do
     end
   end
 
+  it "matches multiline RSpec failures through scope and trailing summary or seed output" do
+    list = <<~OUTPUT
+      Failed examples:
+
+      rspec ./spec/spec_a.rb:3 #\s
+        As a visitor
+        I want to use the site
+       edits an item
+      rspec './spec/spec_b.rb[1:2:1]' # normal examples
+
+        As an admin
+       manages things
+
+    OUTPUT
+    stock = described_class.parse("rspec", "4 examples, 2 failures\n\n" + list + "Randomized with seed 7213\n", "", 1)
+    parallel = described_class.parse("rspec", list + "4 examples, 2 failures\n", "", 1)
+    expect(stock.fetch(:outcomes)).to eq(
+      "spec/spec_a.rb:3 # As a visitor I want to use the site edits an item" => "failure",
+      "spec/spec_b.rb[1:2:1] # normal examples As an admin manages things" => "failure"
+    )
+    expect(described_class.compare(stock, stock, parallel).fetch(:status)).to eq("equal")
+  end
+
+  it "keeps coverage tool footers out of RSpec failure descriptions" do
+    stdout = "2 examples, 1 failure\n\nFailed examples:\n\nrspec ./spec/spec_a.rb:3 # As a visitor\n\n"
+    ["Coverage report generated for RSpec to /path with 12 lines",
+      "Stopped processing SimpleCov as a previous error was detected"].each do |footer|
+      report = described_class.parse("rspec", stdout + footer + "\n", "", 1)
+      expect(report.fetch(:outcomes)).to eq("spec/spec_a.rb:3 # As a visitor" => "failure")
+    end
+  end
+
+  it "rejects an ambiguous trailing block and does not treat it as a missing description" do
+    stdout = "2 examples, 1 failure\n\nFailed examples:\n\nrspec ./spec/spec_a.rb:3 # "
+    expect { described_class.parse("rspec", stdout + "As a visitor\n\nArbitrary tooling output\n", "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /ambiguous text/)
+    expect { described_class.parse("rspec", stdout + "\n\n  Arbitrary tooling output\n", "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /does not identify all/)
+  end
+
+  it "rejects duplicate or truncated multiline failure records and timed-out runs" do
+    failure = "rspec ./spec/spec_a.rb:3 # \n  As a visitor\n  edits an item\n"
+    summary = "4 examples, 2 failures\n\nFailed examples:\n\n"
+    expect { described_class.parse("rspec", summary + failure + failure, "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /duplicate failing/)
+    expect { described_class.parse("rspec", summary + failure + "rspec ./spec/spec_b.rb:4 # \n", "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /does not identify all 2 failures/)
+    expect { described_class.parse("rspec", summary + failure + failure, "", 124) }
+      .to raise_error(CorpusParity::InvalidReport, /did not complete normally/)
+  end
+
   it "rejects partial worker completion, empty runs, and ambiguous failure reports" do
     expect { described_class.parse("rspec", "3 examples, 0 failures\n", "worker 2 exited without an RSpec completion report", 0) }
       .to raise_error(CorpusParity::InvalidReport, /did not complete/)
