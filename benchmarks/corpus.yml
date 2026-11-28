@@ -292,9 +292,10 @@ projects:
   - name: "chatwoot"
     repo: "https://github.com/chatwoot/chatwoot.git"
     ref: "4dd934842ed926a3d40963465117def51cd0392b"
-    scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
-    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    scope: "All RSpec files under spec/models; excludes spec/enterprise/models"
+    serial: ["bundle", "exec", "rspec", "spec/models"]
+    parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
+    timeout: 2400
     env:
       RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
       CORPUS_REDIS_MODE: "single"
