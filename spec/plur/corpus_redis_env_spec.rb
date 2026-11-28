@@ -38,5 +38,4 @@ RSpec.describe "Corpus Redis isolation" do
       expect(result.fetch("status")).to eq("blocked")
     end
   end
-
 end

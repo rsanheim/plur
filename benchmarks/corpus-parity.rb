@@ -141,7 +141,7 @@ module CorpusParity
       parallel = replay.parallel
     end
     results = %w[stock-1 stock-2 plur].zip([*stock_commands, parallel]).to_h do |label, command|
-      env = label == "plur" && replay ? replay.env : {}
+      env = (label == "plur" && replay) ? replay.env : {}
       [label, capture(framework, label, command, chdir: chdir, evidence_dir: evidence_dir, timeout: timeout, env: env)]
     end
 
