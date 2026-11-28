@@ -24,3 +24,13 @@
 +  url: ENV.fetch("OFN_REDIS_JOBS_URL") { Rails.env.test? ? "redis://#{ENV.fetch('OFN_REDIS_HOST', 'localhost:6381')}/#{ENV.fetch('TEST_ENV_NUMBER', '0').to_i * 3}" : "redis://localhost:6381/0" },
    network_timeout: 5,
  }
+--- a/.env.test
++++ b/.env.test
+@@ -17,6 +17,4 @@
+ AVAILABLE_LOCALES="en_TST,es,pt"
+-
+-OFN_REDIS_JOBS_URL="redis://localhost:6379/2"
+-
++
+ SECRET_TOKEN="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+ STRIPE_INSTANCE_SECRET_KEY="bogus_key"
