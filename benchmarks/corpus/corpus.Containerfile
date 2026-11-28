@@ -25,8 +25,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential default-libmysqlclient-dev libffi-dev libicu-dev libidn-dev libpq-dev libreadline-dev libsqlite3-dev libssl-dev libvips-dev \
     libxml2-dev libyaml-dev patch pkg-config procps tzdata tzdata-legacy xz-utils zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
-# Rails SQL schema dumps need psql; Rugged builds its native library with CMake.
-RUN apt-get update && apt-get install -y --no-install-recommends cmake postgresql-client \
+# Rails SQL dumps need psql, Rugged builds with CMake, and Mastodon uses ffmpeg.
+RUN apt-get update && apt-get install -y --no-install-recommends cmake ffmpeg postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 # Action Pack preloads Selenium drivers for Chromium and Firefox, including on arm64.
 RUN apt-get update && apt-get install -y --no-install-recommends chromium chromium-driver firefox-esr \

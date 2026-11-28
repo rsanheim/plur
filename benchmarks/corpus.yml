@@ -276,8 +276,15 @@ projects:
       DB_PASS: "postgres"
       ALLOW_NOPAM: "true"
       MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "26.13.1"
     services: ["postgres", "redis"]
+    tools: ["ruby", "node"]
     prepare:
+      - cmd: ["npm", "install", "--global", "--prefix", "/mise/yarn", "corepack@0.36.0"]
+      - cmd: ["yarn", "workspaces", "focus", "--production"]
+      - cmd: ["env", "-u", "DATABASE_URL", "RAILS_ENV=production", "BUNDLE_WITH=production", "SECRET_KEY_BASE_DUMMY=1", "bundle", "install", "--jobs", "4", "--retry", "2"]
+      - cmd: ["env", "-u", "DATABASE_URL", "RAILS_ENV=production", "BUNDLE_WITH=production", "SECRET_KEY_BASE_DUMMY=1", "bin/rails", "assets:precompile"]
+      - cmd: ["bundle", "check"]
       - cmd: ["bin/rails", "db:setup"]
       - cmd: ["plur", "rails:init"]
       - cmd: ["plur", "rails", "-n", "{workers}", "db:test:prepare"]
