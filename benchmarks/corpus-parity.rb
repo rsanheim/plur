@@ -91,7 +91,9 @@ module CorpusParity
       differences << key if first[key] != parallel[key]
     end
 
-    if flaky.empty? && first[:assertions] == second[:assertions] && first[:assertions] != parallel[:assertions]
+    stock_assertions_agree = first[:assertions] == second[:assertions]
+    observed_outcome_set = [first[:outcomes], second[:outcomes]].include?(parallel[:outcomes])
+    if stock_assertions_agree && (flaky.empty? || observed_outcome_set) && first[:assertions] != parallel[:assertions]
       differences << :assertions
     end
 
@@ -108,6 +110,10 @@ module CorpusParity
     stock_exits = [first, second].select { |run| run[:outcomes].empty? == parallel[:outcomes].empty? }
       .map { |run| run[:exit_status] }.uniq
     differences << :exit_status unless stock_exits.include?(parallel[:exit_status])
+
+    if differences.empty? && flaky.empty? && !stock_assertions_agree
+      return {status: "blocked", reason: "stock assertion totals changed between runs (#{first[:assertions]} and #{second[:assertions]})", flaky: flaky}
+    end
 
     {status: differences.empty? ? "equal" : "different", differences: differences, flaky: flaky,
      unexpected_flaky_outcomes: unexpected_flaky_outcomes}

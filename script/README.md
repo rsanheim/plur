@@ -72,6 +72,12 @@ matching failures. A `different` result needs investigation to determine whether
 cause is test order, setup, or plur. A `blocked` result includes the reason the runner
 could not complete the comparison.
 
+The Minitest comparison checks assertion totals when the stock totals agree.
+If the stock runs have identical failure outcomes and different assertion totals,
+the result is `blocked` unless another metric establishes a difference. When
+tests are flaky, the assertion comparison also requires Plur's complete failure
+outcomes to match one of the stock runs. RSpec reports no aggregate assertion count.
+
 An RSpec project with `rspec_replay_seeds: [first, second]` runs stock once per
 seed and runs Plur with the first seed. If the failure sets differ, the runner
 can replay each worker's exact file arguments and seed with stock RSpec. It reports

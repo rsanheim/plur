@@ -27,6 +27,12 @@ RSpec.describe CorpusParity do
     described_class.parse("minitest", stdout, "", 1)
   end
 
+  def minitest_assertions(assertions, failures: [], skips: 0)
+    details = failures.each_with_index.map { |name, i| "#{i + 1}) Failure:\nSuite##{name}\n" }.join
+    summary = "4 runs, #{assertions} assertions, #{failures.size} failures, 0 errors, #{skips} skips\n"
+    described_class.parse("minitest", details + summary, "", failures.empty? ? 0 : 1)
+  end
+
   it "matches genuine failures despite ordering and dot prefixes" do
     first = rspec(failures: ["./spec/a_spec.rb:17", "./spec/b_spec.rb:42"])
     second = rspec(failures: ["spec/b_spec.rb:42", "spec/a_spec.rb:17"])
@@ -37,6 +43,35 @@ RSpec.describe CorpusParity do
     stock = minitest(failure: "test_adds", error: "test_removes")
     parallel = minitest(failure: "test_removes", error: "test_adds")
     expect(described_class.compare(stock, stock, parallel)).to include(status: "different", differences: [:outcomes])
+  end
+
+  it "blocks unstable stock assertion totals with identical outcomes" do
+    first = minitest_assertions(6, failures: ["test_fixed"])
+    second = minitest_assertions(8, failures: ["test_fixed"])
+    parallel = minitest_assertions(7, failures: ["test_fixed"])
+    expect(described_class.compare(first, second, parallel)).to include(status: "blocked",
+      reason: "stock assertion totals changed between runs (6 and 8)")
+  end
+
+  it "preserves a skip count difference when stock assertion totals are unstable" do
+    first = minitest_assertions(6)
+    second = minitest_assertions(8)
+    parallel = minitest_assertions(7, skips: 1)
+    expect(described_class.compare(first, second, parallel)).to include(status: "different", differences: [:skipped])
+  end
+
+  it "compares stable assertion totals when Plur matches a complete stock outcome set" do
+    first = minitest_assertions(8, failures: ["test_a"])
+    second = minitest_assertions(8, failures: ["test_b"])
+    parallel = minitest_assertions(9, failures: ["test_a"])
+    expect(described_class.compare(first, second, parallel)).to include(status: "different", differences: [:assertions])
+  end
+
+  it "does not compare assertion totals for a new combination of observed flaky outcomes" do
+    first = minitest_assertions(8, failures: ["test_a"])
+    second = minitest_assertions(8, failures: ["test_b"])
+    parallel = minitest_assertions(9, failures: %w[test_a test_b])
+    expect(described_class.compare(first, second, parallel)).to include(status: "equal", differences: [])
   end
 
   it "compares Rails inline results with Plur's numbered Minitest report" do
