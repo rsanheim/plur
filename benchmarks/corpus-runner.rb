@@ -71,7 +71,7 @@ when "run", "provision"
   result["env"] = project_env
   result["project"] = name
   result["operation"] = operation
-  result["environment"] = %w[CORPUS_HOST_OS CORPUS_HOST_ARCH CORPUS_IMAGE_ARCH CORPUS_RUNTIME CORPUS_RUN_ID CORPUS_IMAGE_ID CORPUS_PLUR_REV].to_h { |key| [key, ENV[key]] }
+  result["environment"] = %w[CORPUS_HOST_NAME CORPUS_HOST_OS CORPUS_HOST_ARCH CORPUS_IMAGE_ARCH CORPUS_RUNTIME CORPUS_RUN_ID CORPUS_IMAGE_ID CORPUS_PLUR_REV].to_h { |key| [key, ENV[key]] }
   result["manifest_sha256"] = Digest::SHA256.file(ENV.fetch("CORPUS_MANIFEST")).hexdigest
   result["steps"] = []
   run_step = lambda do |label, *cmd|

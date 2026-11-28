@@ -39,6 +39,24 @@ RSpec.describe CorpusParity do
     expect(described_class.compare(stock, stock, parallel)).to include(status: "different", differences: [:outcomes])
   end
 
+  it "compares Rails inline results with Plur's numbered Minitest report" do
+    details = <<~OUTPUT
+      Failure:
+      ZoneTest#test_offset [test/zone_test.rb:42]:
+      Expected local offset
+
+      Error:
+      ZoneTest#test_lookup:
+      ArgumentError: invalid zone
+    OUTPUT
+    summary = "5 runs, 4 assertions, 1 failure, 1 error, 0 skips\n"
+    stock = described_class.parse("minitest", details + summary, "", 1)
+    numbered = details.sub("Failure:", "  1) Failure:").sub("Error:", "  2) Error:")
+    parallel = described_class.parse("minitest", details + numbered + summary, "", 1)
+    expect(stock[:outcomes]).to eq("ZoneTest#test_offset" => "failure", "ZoneTest#test_lookup" => "error")
+    expect(described_class.compare(stock, stock, parallel)[:status]).to eq("equal")
+  end
+
   it "lists flaky failures and still compares stable failure IDs" do
     stable = rspec(failures: ["./spec/a_spec.rb:17"])
     flaky = rspec(failures: ["./spec/a_spec.rb:17", "'./spec/b_spec.rb[1:2]'"])
@@ -67,5 +85,15 @@ RSpec.describe CorpusParity do
       .to raise_error(CorpusParity::InvalidReport, /do not identify/)
     expect { rspec(failures: ["spec/a_spec.rb:17", "spec/a_spec.rb:17"]) }
       .to raise_error(CorpusParity::InvalidReport, /duplicate failing/)
+  end
+
+  it "reports substantive Test::Unit results alongside an empty Minitest summary" do
+    stdout = <<~OUTPUT
+      4 tests, 6 assertions, 0 failures, 1 error, 0 pendings, 0 omissions, 0 notifications
+      5 tests, 12 assertions, 1 failure, 2 errors, 0 pendings, 0 omissions, 0 notifications
+      0 runs, 0 assertions, 0 failures, 0 errors, 0 skips
+    OUTPUT
+    expect { described_class.parse("minitest", stdout, "", 1) }
+      .to raise_error(CorpusParity::InvalidReport, /Test::Unit reported 9 tests \(1 failed, 3 errored\).*cannot compare/)
   end
 end

@@ -3,6 +3,7 @@ module CorpusParity
 
   RSPEC_SUMMARY = /^(\d+) examples?, (\d+) failures?(?:, (\d+) pending)?(?:, (\d+) errors? occurred outside of examples)?$/
   MINITEST_SUMMARY = /^(\d+) runs?, (\d+) assertions?, (\d+) failures?, (\d+) errors?, (\d+) skips?$/
+  TEST_UNIT_SUMMARY = /^(\d+) tests?, \d+ assertions?, (\d+) failures?, (\d+) errors?, \d+ pendings?, \d+ omissions?, \d+ notifications?$/
 
   def self.parse(framework, stdout, stderr, status)
     stdout, stderr = [stdout, stderr].map { |out| out.gsub(/\e\[[\d;]*m/, "").gsub("\r\n", "\n") }
@@ -37,11 +38,22 @@ module CorpusParity
       errors = 0
     when "minitest"
       summaries = stdout.scan(MINITEST_SUMMARY)
+      if summaries.all? { |summary| summary.first == "0" }
+        test_unit = stdout.scan(TEST_UNIT_SUMMARY)
+        if test_unit.any?
+          tests, failures, errors = test_unit.transpose.map { |counts| counts.sum(&:to_i) }
+          if tests.positive?
+            raise InvalidReport, "Test::Unit reported #{tests} tests (#{failures} failed, #{errors} errored). The Minitest adapter cannot compare its outcomes"
+          end
+        end
+      end
       raise InvalidReport, "expected one Minitest summary, found #{summaries.size}" unless summaries.one?
 
       count, assertions, failures, errors, skipped = summaries.first.map(&:to_i)
-      entries = stdout.scan(/^\s+\d+\) (Failure|Error):\n([^\n]+#[^\n]+)$/)
-        .map { |kind, id| [id.sub(/ \[.*:-?\d+\]:\z/, "").delete_suffix(":"), kind.downcase] }
+      details = stdout.scan(/^[ \t]*\d+\) (Failure|Error):\n([^\n]+#[^\n]+)$/)
+      # Rails prints inline failures. Plur can emit both these and a numbered final report.
+      details = stdout.scan(/^(Failure|Error):\n([^\n]+#[^\n]+)$/) if details.empty?
+      entries = details.map { |kind, id| [id.sub(/ \[.*:-?\d+\]:\z/, "").delete_suffix(":"), kind.downcase] }
       unless entries.count { |_, kind| kind == "failure" } == failures && entries.count { |_, kind| kind == "error" } == errors
         raise InvalidReport, "Minitest failure details do not identify all #{failures} failures and #{errors} errors"
       end

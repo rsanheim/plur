@@ -45,10 +45,11 @@ CORPUS_MANIFEST="$(cd "$(dirname "$manifest")" && pwd)/$(basename "$manifest")"
 CORPUS_ASSETS="$(cd "$assets" && pwd)"
 CORPUS_UID="$(id -u)"
 CORPUS_GID="$(id -g)"
+CORPUS_HOST_NAME="$(hostname -s)"
 CORPUS_HOST_OS="$(uname -s)"
 CORPUS_HOST_ARCH="$(uname -m)"
 CORPUS_RUNTIME="$(docker version --format '{{.Server.Version}}')"
-export CORPUS_MANIFEST CORPUS_ASSETS CORPUS_UID CORPUS_GID CORPUS_HOST_OS CORPUS_HOST_ARCH CORPUS_RUNTIME
+export CORPUS_MANIFEST CORPUS_ASSETS CORPUS_UID CORPUS_GID CORPUS_HOST_NAME CORPUS_HOST_OS CORPUS_HOST_ARCH CORPUS_RUNTIME
 
 mkdir -p "$out" "$root/tmp"
 out="$(cd "$out" && pwd)"
