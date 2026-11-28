@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v0.82.2 - 2026-11-28
+
+* Fix "Failed examples" rerun commands on multi-worker RSpec runs. When failing examples share a line (loops, shared examples), plur now prints the same rerun line as RSpec, with the example id (`rspec ./spec/foo_spec.rb[1:1]`), instead of a `file:line` that reruns every example on that line. [#222](https://github.com/rsanheim/plur/pull/222)
+* Build with Go 1.27.4 and update kong, doublestar, go-json, x/term, and x/sys. [#199](https://github.com/rsanheim/plur/pull/199), [#180](https://github.com/rsanheim/plur/pull/180), [#201](https://github.com/rsanheim/plur/pull/201), [#202](https://github.com/rsanheim/plur/pull/202), [#203](https://github.com/rsanheim/plur/pull/203), [#204](https://github.com/rsanheim/plur/pull/204)
+* Development, CI, and docs upkeep: Ruby 4.0.10, Bundler 4.1.0, fixture gem updates, isolated HOME per spec example, CI caching, and the plur.run docs site. [#185](https://github.com/rsanheim/plur/pull/185), [#187](https://github.com/rsanheim/plur/pull/187), [#188](https://github.com/rsanheim/plur/pull/188), [#190](https://github.com/rsanheim/plur/pull/190), [#191](https://github.com/rsanheim/plur/pull/191), [#194](https://github.com/rsanheim/plur/pull/194), [#195](https://github.com/rsanheim/plur/pull/195), [#196](https://github.com/rsanheim/plur/pull/196), [#197](https://github.com/rsanheim/plur/pull/197), [#200](https://github.com/rsanheim/plur/pull/200), [#206](https://github.com/rsanheim/plur/pull/206), [#207](https://github.com/rsanheim/plur/pull/207), [#208](https://github.com/rsanheim/plur/pull/208), [#211](https://github.com/rsanheim/plur/pull/211), [#215](https://github.com/rsanheim/plur/pull/215), [#216](https://github.com/rsanheim/plur/pull/216), [#217](https://github.com/rsanheim/plur/pull/217), [#219](https://github.com/rsanheim/plur/pull/219), [#220](https://github.com/rsanheim/plur/pull/220)
+
 ## v0.82.1 - 2026-10-20
 
 * Save runtime data from runs with failing examples. [#177](https://github.com/rsanheim/plur/pull/177)
