@@ -78,9 +78,10 @@ projects:
     scope: "Active Support test task; upstream skips memcached tests without a memcached server"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test"]
-    parallel: ["plur", "--verbose", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    parallel: ["plur", "--verbose", "test/**/*_test.rb", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
     env:
-      REDIS_URLS: "redis://redis:6379/0,redis://redis:6379/1"
+      RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
+      CORPUS_REDIS_MODE: "pair"
       RAILS_MINITEST_PLUGIN: "true"
       PARALLEL_WORKERS: "1"
       MT_CPU: "1"
@@ -259,8 +260,10 @@ projects:
     ref: "b883ea22f980049fbcde03bd4e4e82a7bc22470f"
     scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
     serial: ["bin/rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
+      REDIS_URL: null
+      REDIS_HOST: "redis"
       RAILS_ENV: "test"
       DB_HOST: "postgres"
       DB_USER: "postgres"
@@ -277,8 +280,10 @@ projects:
     ref: "4dd934842ed926a3d40963465117def51cd0392b"
     scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
     serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
-    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
+      RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
+      CORPUS_REDIS_MODE: "single"
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "3.4.13"
     services: ["pgvector", "redis"]

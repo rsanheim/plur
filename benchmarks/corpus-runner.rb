@@ -66,7 +66,7 @@ when "run", "provision"
   service_env = {}
   service_env["DATABASE_URL"] = "postgres://postgres@postgres:5432" if services.intersect?(%w[postgres pgvector])
   service_env["REDIS_URL"] = "redis://redis:6379/0" if services.include?("redis")
-  project_env = service_env.merge(project.fetch("env", {}).transform_values(&:to_s)).merge("MISE_RUBY_COMPILE" => "false")
+  project_env = service_env.merge(project.fetch("env", {}).transform_values { |value| value&.to_s }).merge("MISE_RUBY_COMPILE" => "false")
   result = project.slice("name", "repo", "ref", "subdir", "services", "scope", "workers", "profile")
   result["env"] = project_env
   result["project"] = name
