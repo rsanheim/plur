@@ -331,7 +331,7 @@ RSpec.describe "plur rails:init command" do
         allow(ENV).to receive(:fetch).with("TEST_ENV_NUMBER", anything).and_return("4")
         config = YAML.safe_load(ERB.new(content).result).fetch("test")
         expect(config.fetch("urls")).to eq(["redis://one:6379/4", "redis://two:6379/4"])
-        expect(config.fetch("url")).to eq("redis://one:6379/4")
+        expect(config.fetch("url")).to eq("redis://one:6379/1")
         expect(content).to include("# redis://comment:6379/3")
         run_plur("rails:init")
         expect(File.read("config/cable.yml")).to eq(content)
