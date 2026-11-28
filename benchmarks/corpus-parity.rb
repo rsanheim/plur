@@ -1,3 +1,5 @@
+require_relative "corpus-rspec-replay"
+
 module CorpusParity
   class InvalidReport < StandardError; end
 
@@ -111,28 +113,34 @@ module CorpusParity
      unexpected_flaky_outcomes: unexpected_flaky_outcomes}
   end
 
-  def self.run(framework, serial:, parallel:, chdir:, evidence_dir:, timeout: nil)
-    results = {}
-    %w[stock-1 stock-2 plur].zip([serial, serial, parallel]).each do |label, command|
-      argv = timeout ? ["timeout", "--kill-after=20s", timeout.to_s, *command] : command
-      executable = argv.fetch(0)
-      begin
-        out = File.join(evidence_dir, "#{label}.stdout")
-        err = File.join(evidence_dir, "#{label}.stderr")
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        pid = Process.spawn([executable, executable], *argv.drop(1), chdir: chdir, out: out, err: err)
-        _, status = Process.wait2(pid)
-      rescue Errno::ENOENT, Errno::EACCES => error
-        results[label] = {command: command, reason: error.message}
-        next
-      end
-      stdout, stderr = [out, err].map { |file| File.binread(file).force_encoding("UTF-8").scrub }
-      results[label] = {command: command, exit_status: status.exitstatus, signal: status.termsig, seconds: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(3)}
-      begin
-        results[label][:report] = parse(framework, stdout, stderr, status.exitstatus)
-      rescue InvalidReport => error
-        results[label][:reason] = error.message
-      end
+  def self.capture(framework, label, command, chdir:, evidence_dir:, timeout:, env: {})
+    argv = timeout ? ["timeout", "--kill-after=20s", timeout.to_s, *command] : command
+    executable = argv.fetch(0)
+    out = File.join(evidence_dir, "#{label}.stdout")
+    err = File.join(evidence_dir, "#{label}.stderr")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    pid = Process.spawn(env, [executable, executable], *argv.drop(1), chdir: chdir, out: out, err: err)
+    _, status = Process.wait2(pid)
+    stdout, stderr = [out, err].map { |file| File.binread(file).force_encoding("UTF-8").scrub }
+    result = {command: command, exit_status: status.exitstatus, signal: status.termsig, seconds: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(3)}
+    begin
+      result[:report] = parse(framework, stdout, stderr, status.exitstatus)
+    rescue InvalidReport => error
+      result[:reason] = error.message
+    end
+    result
+  rescue Errno::ENOENT, Errno::EACCES => error
+    {command: command, reason: error.message}
+  end
+
+  def self.run(framework, serial:, parallel:, chdir:, evidence_dir:, timeout: nil, replay: nil)
+    if replay
+      replay = CorpusRSpecReplay.new(framework, serial: serial, parallel: parallel, chdir: chdir, evidence_dir: evidence_dir, **replay)
+      parallel = replay.parallel
+    end
+    results = %w[stock-1 stock-2 plur].zip([serial, serial, parallel]).to_h do |label, command|
+      env = label == "plur" && replay ? replay.env : {}
+      [label, capture(framework, label, command, chdir: chdir, evidence_dir: evidence_dir, timeout: timeout, env: env)]
     end
 
     reports = results.values.map { |result| result[:report] }
@@ -142,6 +150,11 @@ module CorpusParity
       {status: "blocked", reason: results.filter_map { |label, result| "#{label}: #{result[:reason]}" if result[:reason] }.join("; ")}
     end
 
-    verdict.merge(runs: results)
+    verdict[:runs] = results
+    if replay
+      replay.finish(verdict, chdir: chdir, evidence_dir: evidence_dir, timeout: timeout)
+      verdict[:replay] = replay.diagnostics
+    end
+    verdict
   end
 end
