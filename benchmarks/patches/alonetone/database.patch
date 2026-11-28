@@ -1,0 +1,11 @@
+--- a/config/database.example.yml
++++ b/config/database.example.yml
+@@ -8,7 +8,7 @@
+ test:
+   adapter: mysql2
+   encoding: utf8mb4
+-  database: alonetone_test
++  database: alonetone_test<%= ENV["TEST_ENV_NUMBER"] %>
+   host: localhost
+   username: root
+   password: root # github actions superuser password

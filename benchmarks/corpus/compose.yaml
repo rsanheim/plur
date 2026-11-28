@@ -1,0 +1,112 @@
+x-coordinator: &coordinator
+  image: ${CORPUS_IMAGE}
+  user: "${CORPUS_UID}:${CORPUS_GID}"
+  entrypoint: ["/usr/bin/ruby", "/opt/plur/benchmarks/corpus-runner.rb"]
+  tmpfs:
+    - /home/corpus:mode=1777
+  environment: &coordinates
+    CORPUS_MANIFEST: /manifest.yml
+    CORPUS_EVIDENCE: /evidence
+    CORPUS_CHECKOUT: /workspace
+    CORPUS_PLUR_REV: ${CORPUS_PLUR_REV:-unknown}
+    CORPUS_RUN_ID: ${CORPUS_RUN_ID}
+    CORPUS_HOST_OS: ${CORPUS_HOST_OS}
+    CORPUS_HOST_ARCH: ${CORPUS_HOST_ARCH}
+    CORPUS_RUNTIME: ${CORPUS_RUNTIME}
+    CORPUS_IMAGE_ID: ${CORPUS_IMAGE_ID}
+    CORPUS_IMAGE_ARCH: ${CORPUS_IMAGE_ARCH}
+    PLUR_ROOT: /opt/plur
+
+services:
+  control:
+    <<: *coordinator
+    network_mode: none
+    volumes:
+      - type: bind
+        source: ${CORPUS_MANIFEST}
+        target: /manifest.yml
+        read_only: true
+      - type: bind
+        source: ${CORPUS_ASSETS}
+        target: /opt/plur/benchmarks
+        read_only: true
+      - type: bind
+        source: ${CORPUS_CONTROL_EVIDENCE}
+        target: /evidence
+  app:
+    <<: *coordinator
+    working_dir: /workspace
+    environment:
+      <<: *coordinates
+      BUNDLE_PATH: /bundle
+      MISE_YES: "1"
+      MISE_TRUSTED_CONFIG_PATHS: /workspace
+      MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: ruby,node
+      YARN_CACHE_FOLDER: /mise/cache/yarn
+    volumes:
+      - type: bind
+        source: ${CORPUS_MANIFEST}
+        target: /manifest.yml
+        read_only: true
+      - type: bind
+        source: ${CORPUS_ASSETS}
+        target: /opt/plur/benchmarks
+        read_only: true
+      - type: bind
+        source: ${CORPUS_PROJECT_EVIDENCE}
+        target: /evidence
+      - type: bind
+        source: ${CORPUS_PROJECT_CHECKOUT}
+        target: /workspace
+      - mise:/mise
+      - bundle:/bundle
+  mysql:
+    image: mysql:8.4.7
+    profiles: [mysql]
+    environment:
+      MYSQL_ROOT_PASSWORD: corpus-local-only
+      MYSQL_ROOT_HOST: "%"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=corpus-local-only mysql --protocol=TCP -h 127.0.0.1 -u root -Nse 'SELECT 1' | grep -qx 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+  postgres: &postgres
+    image: postgres:17.12-trixie
+    profiles: [postgres]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  pgvector:
+    <<: *postgres
+    image: pgvector/pgvector:0.8.2-pg17-trixie
+    profiles: [pgvector]
+    networks:
+      default:
+        aliases: [postgres]
+  redis:
+    image: redis:8.12.0-trixie
+    profiles: [redis]
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mise:
+    external: true
+    name: ${CORPUS_MISE_VOLUME}
+  bundle:
+    external: true
+    name: ${CORPUS_BUNDLE_VOLUME}

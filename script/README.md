@@ -44,6 +44,30 @@ By default, results are saved under `tmp/bench/<host>/`:
 * `index.jsonl` - one trend row per hyperfine result element
 * `site/index.html` - static dashboard from `script/bench-report`
 
+### Container corpus
+
+From a clean checkout on macOS or Linux with Docker and Compose installed, run the following command.
+
+```sh
+script/bench-suite --corpus
+```
+
+Use `--provision-only` to check setup and write a separate provisioning report.
+Pass project names to select a subset, for example `script/bench-suite --corpus rack backspin`.
+The command builds the Linux binary from the checkout, fetches the commits in
+`benchmarks/corpus.yml`, and runs each project in turn. Each entry describes the suite
+or subset used by both runners. Mise installs precompiled project Rubies into persistent
+Docker volumes. Use `--cold` to allocate fresh caches and remove them after each project. A missing binary for the requested architecture fails setup. Some gems
+still compile native extensions. The launcher starts only the databases and Redis instances requested by the selected projects.
+
+Each run prints its output directory under `tmp/corpus/results/`. Open `matrix.md` for the results table.
+The accompanying `matrix.json` includes the stock result twice, the plur result, exit statuses, and
+the identifiers of failing tests. Look in each project's directory for the commands,
+setup logs, and stdout and stderr from each test run. An `equal` result can include
+matching failures. A `different` result needs investigation to determine whether the
+cause is test order, setup, or plur. A `blocked` result includes the reason the runner
+could not complete the comparison.
+
 ## benchmark-memory
 
 Runs Go memory benchmarks for plur's critical output handling paths.
