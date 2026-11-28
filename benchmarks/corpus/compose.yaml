@@ -105,7 +105,7 @@ services:
       timeout: 5s
       retries: 30
 
-  search:
+  search: &opensearch
     image: opensearchproject/opensearch@sha256:44ba7ea58a319adf61c33ab16873f9ef5dbb30b291a832d375172f0b2d24e3c9
     profiles: [search]
     environment:
@@ -120,6 +120,12 @@ services:
       interval: 3s
       timeout: 7s
       retries: 40
+
+  # Chatwoot enterprise CI uses OpenSearch 2.11.0.
+  opensearch2:
+    <<: *opensearch
+    image: opensearchproject/opensearch@sha256:2f49c399988df5c9a3b25a05ec78ea75ac4b39ae76e1d2609f94a653224bb24b
+    profiles: [opensearch2]
 
   elasticsearch:
     image: elasticsearch@sha256:a13cd87cbf139fadbca64972ef2c8777222236887d303e4177c1ab7cff1b52f6

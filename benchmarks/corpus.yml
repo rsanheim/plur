@@ -304,11 +304,14 @@ projects:
     env:
       RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
       CORPUS_REDIS_MODE: "single"
+      OPENSEARCH_URL: "http://localhost:9200"
       RAILS_ENV: "test"
       MISE_RUBY_VERSION: "3.4.13"
       MISE_NODE_VERSION: "24.22.1"
       MISE_PNPM_VERSION: "10.2.0"
-    services: ["pgvector", "redis"]
+    services: ["pgvector", "redis", "opensearch2"]
+    localhost_service: "opensearch2"
+    patches: ["patches/chatwoot/search-index.patch"]
     tools: ["ruby", "node", "pnpm"]
     prepare:
       - cmd: ["plur", "rails:init"]
