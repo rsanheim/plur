@@ -1,7 +1,6 @@
 --- a/config/cable.yml
 +++ b/config/cable.yml
-@@ -15,5 +15,5 @@
- 
+@@ -16,4 +16,4 @@
  test:
    adapter: redis
 -  url: <%= ENV.fetch("OFN_REDIS_CABLE_URL", "redis://localhost:6379/1") %>
@@ -9,7 +8,7 @@
    channel_prefix: your_application_test
 --- a/config/environments/test.rb
 +++ b/config/environments/test.rb
-@@ -34,7 +34,7 @@
+@@ -34,6 +34,6 @@
    # Separate cache stores when running in parallel
    config.cache_store = :redis_cache_store, {
       # Unique database number to avoid conflict with others
@@ -17,15 +16,11 @@
 +    url: ENV.fetch("OFN_REDIS_TEST_URL", "redis://#{ENV.fetch('OFN_REDIS_HOST', 'localhost:6379')}/#{ENV.fetch('TEST_ENV_NUMBER', '0').to_i * 3 + 2}"),
      reconnect_attempts: 1
    }
- 
 --- a/config/initializers/sidekiq.rb
 +++ b/config/initializers/sidekiq.rb
-@@ -1,7 +1,7 @@
- # Redis connection configuration for Sidekiq
- 
+@@ -3,4 +3,4 @@
  redis_connection_settings = {
 -  url: ENV.fetch("OFN_REDIS_JOBS_URL", "redis://localhost:6381/0"),
 +  url: ENV.fetch("OFN_REDIS_JOBS_URL") { Rails.env.test? ? "redis://#{ENV.fetch('OFN_REDIS_HOST', 'localhost:6381')}/#{ENV.fetch('TEST_ENV_NUMBER', '0').to_i * 3}" : "redis://localhost:6381/0" },
    network_timeout: 5,
  }
- 
