@@ -105,6 +105,22 @@ services:
       timeout: 5s
       retries: 30
 
+  search:
+    image: opensearchproject/opensearch@sha256:44ba7ea58a319adf61c33ab16873f9ef5dbb30b291a832d375172f0b2d24e3c9
+    profiles: [search]
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    tmpfs:
+      - /usr/share/opensearch/data:uid=1000,gid=1000,mode=0700
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 3s
+      timeout: 7s
+      retries: 40
+
 volumes:
   mise:
     external: true

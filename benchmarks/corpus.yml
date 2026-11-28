@@ -66,7 +66,7 @@ projects:
   - name: "faker"
     repo: "https://github.com/faker-ruby/faker.git"
     ref: "702f22db58735e5607084b25fa3a45661014f6c7"
-    scope: "Minitest test/**/**/test*.rb; upstream test task"
+    scope: "Test::Unit test/**/**/test*.rb; upstream test task also starts Minitest autorun"
     framework: "minitest"
     serial: ["bundle", "exec", "rake", "test"]
     parallel: ["plur", "--verbose", "test/**/**/test*.rb", "--use", "minitest", "-n", "{workers}"]
@@ -98,6 +98,8 @@ projects:
       RAILS_MINITEST_PLUGIN: "true"
       PARALLEL_WORKERS: "1"
       MT_CPU: "1"
+      SE_CACHE_PATH: "/mise/cache/selenium"
+      SE_AVOID_STATS: "true"
       BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
   - name: "rails-actionview"
     repo: "https://github.com/rails/rails.git"
@@ -202,7 +204,9 @@ projects:
       PARALLEL_WORKERS: "1"
       MT_CPU: "1"
       MISE_RUBY_VERSION: "4.0.10"
-    services: ["postgres"]
+      ELASTICSEARCH_URL: "http://search:9200"
+    services: ["postgres", "search"]
+    patches: ["patches/rubygems-org/search-index.patch"]
     post_checkout: "cp config/database.yml.sample config/database.yml"
     prepare:
       - cmd: ["plur", "rails:init"]
