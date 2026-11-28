@@ -273,6 +273,29 @@ RSpec.describe "plur rails:init command" do
     end
   end
 
+  it "isolates a Redis URL inside an existing ERB expression" do
+    Dir.mktmpdir do |dir|
+      create_rails_project(dir, database_yml: "test:\n  database: myapp_test\n")
+      File.write(File.join(dir, "config/cable.yml"), <<~YAML)
+        test:
+          adapter: redis
+          url: <%= ENV.fetch("OFN_REDIS_CABLE_URL", "redis://localhost:6379/1") %>
+      YAML
+
+      Dir.chdir(dir) do
+        run_plur("rails:init")
+        content = File.read("config/cable.yml")
+        allow(ENV).to receive(:fetch).and_call_original
+        allow(ENV).to receive(:fetch).with("TEST_ENV_NUMBER", "1").and_return("3")
+        expect(YAML.safe_load(ERB.new(content).result).dig("test", "url")).to eq("redis://localhost:6379/3")
+        allow(ENV).to receive(:fetch).with("OFN_REDIS_CABLE_URL", anything).and_return("redis://custom:6379/8")
+        expect(YAML.safe_load(ERB.new(content).result).dig("test", "url")).to eq("redis://custom:6379/8")
+        run_plur("rails:init")
+        expect(File.read("config/cable.yml")).to eq(content)
+      end
+    end
+  end
+
   context "cable.yml idempotency" do
     it "detects already-configured cable.yml and makes no changes" do
       Dir.mktmpdir do |dir|

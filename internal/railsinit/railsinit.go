@@ -384,12 +384,18 @@ func isRedisURLLine(trimmed string) bool {
 
 // redisDBRe matches a redis URL with a numeric database index (e.g. redis://host:6379/0).
 var redisDBRe = regexp.MustCompile(`(redis://[^/]+/)(\d+)`)
+var redisERBDBRe = regexp.MustCompile(`("redis://[^/]+/)(\d+)`)
 
 // transformRedisURLLine replaces the redis database number with a
 // TEST_ENV_NUMBER-based ERB expression.
 func transformRedisURLLine(line string) string {
 	if strings.Contains(line, "TEST_ENV_NUMBER") {
 		return line
+	}
+
+	if strings.Contains(line, "<%") {
+		return redisERBDBRe.ReplaceAllString(line,
+			`${1}#{ENV.fetch('TEST_ENV_NUMBER', '${2}').to_i}`)
 	}
 
 	// Replace redis://host:port/N with redis://host:port/<%= ENV.fetch('TEST_ENV_NUMBER', N) %>
