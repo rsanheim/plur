@@ -393,8 +393,8 @@ func transformRedisURLLine(line string, startsInERB bool) (string, bool) {
 
 	skippedERB := false
 	for start := strings.LastIndex(body, "redis://"); start >= 0; start = strings.LastIndex(body[:start], "redis://") {
-		open, close := strings.LastIndex(body[:start], "<%"), strings.LastIndex(body[:start], "%>")
-		if open > close || (open == -1 && close == -1 && startsInERB) {
+		tagStart, tagEnd := strings.LastIndex(body[:start], "<%"), strings.LastIndex(body[:start], "%>")
+		if tagStart > tagEnd || (tagStart == -1 && tagEnd == -1 && startsInERB) {
 			skippedERB = true
 			continue
 		}
