@@ -269,7 +269,7 @@ projects:
     parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
     env:
       REDIS_URL: null
-      REDIS_HOST: "redis"
+      REDIS_HOST: null
       RAILS_ENV: "test"
       DB_HOST: "postgres"
       DB_USER: "postgres"
@@ -278,6 +278,7 @@ projects:
       MISE_RUBY_VERSION: "4.0.10"
       MISE_NODE_VERSION: "26.13.1"
     services: ["postgres", "redis"]
+    localhost_service: "redis"
     tools: ["ruby", "node"]
     prepare:
       - cmd: ["npm", "install", "--global", "--prefix", "/mise/yarn", "corepack@0.36.0"]

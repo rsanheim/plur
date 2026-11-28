@@ -19,6 +19,23 @@ RSpec.describe "Container benchmark manifest" do
     expect(invoke(manifest, "list", "missing").last).not_to be_success
   end
 
+  it "allows localhost networking only for a requested service" do
+    manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
+    expect(invoke(manifest, "localhost-service", "mastodon").first.strip).to eq("redis")
+    expect(invoke(manifest, "localhost-service", "cfp-app").first).to be_empty
+    mastodon = YAML.safe_load_file(manifest).fetch("projects").find { |project| project.fetch("name") == "mastodon" }
+    expect(mastodon.fetch("env")).to include("REDIS_URL" => nil, "REDIS_HOST" => nil)
+
+    Dir.mktmpdir("corpus-localhost-", ROOT_PATH.join("tmp")) do |dir|
+      path = File.join(dir, "manifest.yml")
+      project = {"name" => "example", "ref" => "a" * 40, "services" => ["postgres"], "localhost_service" => "redis"}
+      File.write(path, YAML.dump("defaults" => {"container" => true}, "projects" => [project]))
+      _, stderr, status = invoke(path, "list")
+      expect(status).not_to be_success
+      expect(stderr).to include("localhost_service must be a requested service")
+    end
+  end
+
   it "rejects mutable upstream references before provisioning" do
     Dir.mktmpdir("corpus-manifest-", ROOT_PATH.join("tmp")) do |dir|
       path = File.join(dir, "manifest.yml")

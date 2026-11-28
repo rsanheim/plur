@@ -114,7 +114,7 @@ if "$build_only"; then
 fi
 
 # Pin inputs for the entire run so edits in the checkout cannot mix recipes.
-cp "$here/compose.yaml" "$stage/compose.yaml"
+cp "$here/compose.yaml" "$here/compose.localhost.yaml" "$stage/"
 mkdir "$stage/assets"
 cp -R "$assets/." "$stage/assets/"
 cp "$manifest" "$evidence/manifest.yml"
@@ -154,7 +154,17 @@ for project in "${selected[@]}"; do
     continue
   fi
 
-  project_compose=(env "CORPUS_EXTERNAL_VOLUMES=$external_volumes" "${compose[@]}" -p "corpus-$CORPUS_RUN_ID-app-$project")
+  localhost_file="$CORPUS_PROJECT_EVIDENCE/localhost-service.txt"
+  if ! "${control[@]}" run --no-deps --rm -T control localhost-service "$project" >"$localhost_file"; then
+    printf 'Could not resolve localhost service\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    continue
+  fi
+  localhost_service="$(<"$localhost_file")"
+  project_compose=(env "CORPUS_EXTERNAL_VOLUMES=$external_volumes" "CORPUS_LOCALHOST_SERVICE=$localhost_service" "${compose[@]}")
+  if [[ -n "$localhost_service" ]]; then
+    project_compose+=(-f "$stage/compose.localhost.yaml")
+  fi
+  project_compose+=(-p "corpus-$CORPUS_RUN_ID-app-$project")
   services=()
   service_count=0
   while IFS= read -r service; do
