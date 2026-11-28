@@ -134,11 +134,13 @@ module CorpusParity
   end
 
   def self.run(framework, serial:, parallel:, chdir:, evidence_dir:, timeout: nil, replay: nil)
+    stock_commands = [serial, serial]
     if replay
       replay = CorpusRSpecReplay.new(framework, serial: serial, parallel: parallel, chdir: chdir, evidence_dir: evidence_dir, **replay)
+      stock_commands = replay.stock_commands
       parallel = replay.parallel
     end
-    results = %w[stock-1 stock-2 plur].zip([serial, serial, parallel]).to_h do |label, command|
+    results = %w[stock-1 stock-2 plur].zip([*stock_commands, parallel]).to_h do |label, command|
       env = label == "plur" && replay ? replay.env : {}
       [label, capture(framework, label, command, chdir: chdir, evidence_dir: evidence_dir, timeout: timeout, env: env)]
     end

@@ -31,7 +31,7 @@ RSpec.describe "Corpus RSpec disagreement replay" do
       result = CorpusParity.run("rspec",
         serial: ["bundle", "exec", "rspec", "spec/state_spec.rb", "spec/dependent_spec.rb", *extra_files],
         parallel: [plur_binary, "--first-is-1", "-n", "4"],
-        chdir: dir, evidence_dir: dir, replay: {seed: 3221, workers: workers})
+        chdir: dir, evidence_dir: dir, replay: {seeds: [2, 11], workers: workers})
       yield result, dir
     end
   end
@@ -39,6 +39,11 @@ RSpec.describe "Corpus RSpec disagreement replay" do
   it "reproduces a sharded failure with the same stock worker arguments" do
     run_fixture("expect($corpus_replay_state).to eq(:ready)") do |result, dir|
       expect(result[:status]).to eq("app-order-dependent")
+      stock = %w[bundle exec rspec spec/state_spec.rb spec/dependent_spec.rb spec/extra_1_spec.rb spec/extra_2_spec.rb]
+      expect(result[:runs].values_at("stock-1", "stock-2").map { |run| run[:command] }).to eq(
+        [[*stock, "--seed", "2"], [*stock, "--seed", "11"]]
+      )
+      expect(result.dig(:runs, "plur", :command)).to eq([plur_binary, "--first-is-1", "-n", "4", "--", "--seed", "2"])
       expect(result[:runs].values_at("stock-1", "stock-2").map { |run| run[:exit_status] }).to eq([0, 0])
       expect(result.dig(:replay, :report)).to include(
         count: 4, failures: 1, exit_status: 1,

@@ -6,21 +6,26 @@ require "shellwords"
 class CorpusRSpecReplay
   REPORT_KEYS = %i[count skipped failures errors outcomes exit_status].freeze
 
-  attr_reader :parallel, :env, :diagnostics
+  attr_reader :stock_commands, :parallel, :env, :diagnostics
 
-  def initialize(framework, serial:, parallel:, chdir:, evidence_dir:, seed:, workers:)
+  def initialize(framework, serial:, parallel:, chdir:, evidence_dir:, seeds:, workers:)
+    @stock_commands = [serial, serial]
     @parallel = parallel.dup
     @env = {}
-    @diagnostics = {seed: seed}
+    @diagnostics = {seeds: seeds}
 
     unless framework == "rspec" && serial.first(3) == %w[bundle exec rspec] &&
         ENV["PLUR_CONFIG_FILE"].to_s.empty? && !File.exist?(File.join(chdir, ".plur.toml")) &&
         !File.exist?(File.expand_path("~/.plur.toml"))
-      @diagnostics = {seed: seed, status: "unavailable", reason: "replay requires stock bundle exec rspec and the default Plur RSpec job"}
+      @diagnostics = {seeds: seeds, status: "unavailable", reason: "replay requires stock bundle exec rspec and the default Plur RSpec job"}
       return
     end
 
-    @seed = Integer(seed)
+    unless seeds.is_a?(Array) && seeds.size == 2 && seeds.all? { |seed| seed.is_a?(Integer) && seed >= 0 } && seeds.uniq.size == 2
+      raise ArgumentError, "replay requires two distinct nonnegative integer seeds"
+    end
+
+    @seed = seeds.first
     @workers = Integer(workers)
     @receipts = File.join(evidence_dir, "worker-receipts")
     Dir.mkdir(@receipts)
@@ -29,6 +34,7 @@ class CorpusRSpecReplay
       "SPEC_OPTS" => [ENV["SPEC_OPTS"], require_probe].compact.join(" "),
       "CORPUS_REPLAY_RECEIPTS" => @receipts
     }
+    @stock_commands = seeds.map { |seed| [*serial, "--seed", seed.to_s] }
     @parallel << "--" unless @parallel.include?("--")
     @parallel.concat(["--seed", @seed.to_s])
   rescue ArgumentError, SystemCallError => error

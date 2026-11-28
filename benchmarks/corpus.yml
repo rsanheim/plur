@@ -242,7 +242,7 @@ projects:
     parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
     scope: "RSpec excluding spec/features"
     # spec/support/clean_database.rb truncates the current database before every suite.
-    replay_seed: 3221
+    rspec_replay_seeds: [3221, 47382]
   - name: "solidus"
     repo: "https://github.com/solidusio/solidus.git"
     ref: "de18c02ecade47087c82c3f8c8f785142fcd79e1"

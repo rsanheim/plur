@@ -121,8 +121,8 @@ when "run", "provision"
     if operation == "provision"
       result["status"] = "provisioned"
     else
-      if project["replay_seed"]
-        replay = {seed: project.fetch("replay_seed"), workers: project.fetch("workers", 4)}
+      if project.key?("rspec_replay_seeds")
+        replay = {seeds: project.fetch("rspec_replay_seeds"), workers: project.fetch("workers", 4)}
       end
       result.merge!(CorpusParity.run(project.fetch("framework", "rspec"),
         serial: expand.call(project.fetch("serial")), parallel: expand.call(project.fetch("parallel")),
