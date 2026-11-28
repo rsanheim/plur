@@ -62,12 +62,7 @@ it from a persistent Docker volume. A missing archive for the architecture fails
 Use `--cold` to allocate fresh caches and remove them after each project. Some gems
 compile native extensions. The launcher starts the services requested by each project.
 
-Run Open Food Network as a non-root user so its system specs and PDF renderer
-use Chromium’s sandbox. Its app container drops all
-capabilities except `SYS_CHROOT` and runs with `no-new-privileges`. The
-project’s `chromium-seccomp.json` records the Docker profile used for the run.
-It allows Chromium to create its PID and network namespaces using the namespace
-rule from the [Playwright Docker guide](https://playwright.dev/docs/docker#crawling-and-scraping).
+Projects marked blocked in the manifest record their reason without provisioning.
 
 Each run prints its output directory under `tmp/corpus/results/`. Open `matrix.md` for the results table.
 The accompanying `matrix.json` includes the stock result twice, the plur result, exit statuses, and

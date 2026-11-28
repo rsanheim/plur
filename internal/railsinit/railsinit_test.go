@@ -276,7 +276,7 @@ production:
   adapter: redis
   url: redis://localhost:6379/1`
 
-		result, skipped := transformCableYml(input)
+		result, skipped, _ := transformCableYml(input)
 		assert.False(t, skipped)
 		assert.Contains(t, result, `redis://localhost:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '0').to_i %>`)
 		// Development and production should be unchanged
@@ -288,10 +288,10 @@ production:
 	t.Run("isolates remaining URLs on a partially configured line", func(t *testing.T) {
 		input := `test:
   urls: [redis://one:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '1').to_i %>, redis://two:6379/2]`
-		result, skipped := transformCableYml(input)
+		result, skipped, _ := transformCableYml(input)
 		assert.False(t, skipped)
 		assert.Contains(t, result, `redis://two:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '2').to_i %>`)
-		again, skipped := transformCableYml(result)
+		again, skipped, _ := transformCableYml(result)
 		assert.True(t, skipped)
 		assert.Equal(t, result, again)
 	})
@@ -300,8 +300,19 @@ production:
 		input := `test:
   adapter: test`
 
-		result, skipped := transformCableYml(input)
+		result, skipped, _ := transformCableYml(input)
 		assert.False(t, skipped)
+		assert.Equal(t, input, result)
+	})
+
+	t.Run("leaves multiline ERB URLs unchanged", func(t *testing.T) {
+		input := `test:
+  url: <%= ENV.fetch(
+    'REDIS_URL', 'redis://redis:6379/1'
+  ) %>`
+		result, skipped, embedded := transformCableYml(input)
+		assert.False(t, skipped)
+		assert.True(t, embedded)
 		assert.Equal(t, input, result)
 	})
 
@@ -310,7 +321,7 @@ production:
   adapter: redis
   url: redis://localhost:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '0').to_i %>`
 
-		result, skipped := transformCableYml(input)
+		result, skipped, _ := transformCableYml(input)
 		assert.True(t, skipped)
 		assert.Equal(t, input, result)
 	})
@@ -318,31 +329,34 @@ production:
 
 func TestTransformRedisURLLine(t *testing.T) {
 	t.Run("transforms redis URL with database number", func(t *testing.T) {
-		result := transformRedisURLLine("  url: redis://localhost:6379/0")
+		result, _ := transformRedisURLLine("  url: redis://localhost:6379/0", false)
 		assert.Equal(t, "  url: redis://localhost:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '0').to_i %>", result)
 	})
 
 	t.Run("transforms redis URL with higher database number", func(t *testing.T) {
-		result := transformRedisURLLine("  url: redis://localhost:6379/5")
+		result, _ := transformRedisURLLine("  url: redis://localhost:6379/5", false)
 		assert.Equal(t, "  url: redis://localhost:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '5').to_i %>", result)
 	})
 
 	t.Run("transforms every URL and leaves trailing comments intact", func(t *testing.T) {
 		line := `  urls: [redis://one:6379/1, redis://two:6379/2] # redis://comment:6379/3`
 		want := `  urls: [redis://one:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '1').to_i %>, redis://two:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '2').to_i %>] # redis://comment:6379/3`
-		assert.Equal(t, want, transformRedisURLLine(line))
+		result, _ := transformRedisURLLine(line, false)
+		assert.Equal(t, want, result)
 	})
 
 	t.Run("ignores URLs in comments", func(t *testing.T) {
 		line := `  url: memory # redis://comment:6379/1`
 		assert.False(t, isRedisURLLine(line))
-		assert.Equal(t, line, transformRedisURLLine(line))
+		result, _ := transformRedisURLLine(line, false)
+		assert.Equal(t, line, result)
 	})
 
-	t.Run("transforms every Ruby default", func(t *testing.T) {
+	t.Run("leaves Ruby defaults unchanged", func(t *testing.T) {
 		line := `  url: <%= ENV.fetch("FIRST", "redis://one:6379/1") || ENV.fetch("SECOND", "redis://two:6379/2") %>`
-		want := `  url: <%= ENV.fetch("FIRST", "redis://one:6379/#{ENV.fetch('TEST_ENV_NUMBER', '1').to_i}") || ENV.fetch("SECOND", "redis://two:6379/#{ENV.fetch('TEST_ENV_NUMBER', '2').to_i}") %>`
-		assert.Equal(t, want, transformRedisURLLine(line))
+		result, embedded := transformRedisURLLine(line, false)
+		assert.Equal(t, line, result)
+		assert.True(t, embedded)
 	})
 
 	t.Run("does not cross URL or ERB boundaries", func(t *testing.T) {
@@ -353,7 +367,8 @@ func TestTransformRedisURLLine(t *testing.T) {
 			`  url: redis://redis/12invalid`,
 		}
 		for _, line := range lines {
-			assert.Equal(t, line, transformRedisURLLine(line))
+			result, _ := transformRedisURLLine(line, false)
+			assert.Equal(t, line, result)
 		}
 	})
 
@@ -363,13 +378,14 @@ func TestTransformRedisURLLine(t *testing.T) {
 			`  url: <%= ENV.fetch("REDIS_URL", "redis://redis/1#{ENV['TEST_ENV_NUMBER']}") %>`,
 		}
 		for _, line := range lines {
-			assert.Equal(t, line, transformRedisURLLine(line))
+			result, _ := transformRedisURLLine(line, false)
+			assert.Equal(t, line, result)
 		}
 	})
 
 	t.Run("skips already configured", func(t *testing.T) {
 		line := "  url: redis://localhost:6379/<%= ENV.fetch('TEST_ENV_NUMBER', '0').to_i %>"
-		result := transformRedisURLLine(line)
+		result, _ := transformRedisURLLine(line, false)
 		assert.Equal(t, line, result)
 	})
 }

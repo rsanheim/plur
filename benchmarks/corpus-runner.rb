@@ -20,8 +20,8 @@ projects = manifest.fetch("projects").to_h do |entry|
   if project.key?("localhost_service") && (!localhost_service.is_a?(String) || !project.fetch("services", []).include?(localhost_service))
     abort "#{name} localhost_service must be a requested service"
   end
-  unless [true, false].include?(project.fetch("sandboxed_chromium", false))
-    abort "#{name} sandboxed_chromium must be true or false"
+  if project.key?("blocked") && (!project["blocked"].is_a?(String) || project["blocked"].empty?)
+    abort "#{name} blocked must be a nonempty reason"
   end
   [name, project]
 end
@@ -37,14 +37,14 @@ when "list"
 when "services"
   puts project.fetch("services", [])
 when "container-options"
-  puts project["localhost_service"], project.fetch("sandboxed_chromium", false)
+  puts project["localhost_service"], project["blocked"]
 when "matrix", "provision-report"
   expected_mode, report = (operation == "provision-report") ? %w[provision provisioning.json] : %w[run matrix.json]
   rows = names.map do |name|
     project_dir = File.join(dir, name)
     bridge_error = File.join(project_dir, "bridge-error.txt")
     if File.file?(bridge_error)
-      next projects.fetch(name).slice("repo", "ref", "scope", "sandboxed_chromium").merge("project" => name, "operation" => expected_mode, "status" => "blocked", "reason" => File.read(bridge_error).strip)
+      next projects.fetch(name).slice("repo", "ref", "scope").merge("project" => name, "operation" => expected_mode, "status" => "blocked", "reason" => File.read(bridge_error).strip)
     end
     row = JSON.parse(File.read(File.join(project_dir, "result.json")))
     raise "wrong project in #{name}/result.json" unless row.fetch("project") == name
@@ -90,6 +90,11 @@ when "matrix", "provision-report"
   end
   rows.each { |row| puts "#{row.fetch("project")}: #{row.fetch("status")} #{row["reason"]}" }
 when "run", "provision"
+  if project["blocked"]
+    result = project.slice("repo", "ref", "scope").merge("project" => names.first, "operation" => operation, "status" => "blocked", "reason" => project["blocked"])
+    File.write(File.join(dir, "result.json"), JSON.pretty_generate(result) + "\n")
+    exit
+  end
   checkout = ENV.fetch("CORPUS_CHECKOUT")
   evidence = File.expand_path(dir)
   name = project.fetch("name")
@@ -98,7 +103,7 @@ when "run", "provision"
   service_env["DATABASE_URL"] = "postgres://postgres@postgres:5432" if services.intersect?(%w[postgres pgvector])
   service_env["REDIS_URL"] = "redis://redis:6379/0" if services.include?("redis")
   project_env = service_env.merge(project.fetch("env", {}).transform_values { |value| value&.to_s }).merge("MISE_RUBY_COMPILE" => "false")
-  result = project.slice("name", "repo", "ref", "subdir", "services", "localhost_service", "sandboxed_chromium", "scope", "workers", "profile")
+  result = project.slice("name", "repo", "ref", "subdir", "services", "localhost_service", "scope", "workers", "profile")
   result["env"] = project_env
   result["project"] = name
   result["operation"] = operation
@@ -109,7 +114,7 @@ when "run", "provision"
     log_name = "#{label}.log"
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     ok = File.open(File.join(evidence, log_name), "w") do |log|
-      system("timeout", "--kill-after=20s", project.fetch("setup_timeout", 1200).to_s, *cmd, out: log, err: [:child, :out])
+      system("timeout", "--kill-after=20s", "1200", *cmd, out: log, err: [:child, :out])
     end
     result["steps"] << {step: label, command: cmd, log: log_name, seconds: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(3), exit: $?.exitstatus}
     raise "#{label} failed (see #{log_name})" unless ok

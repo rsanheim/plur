@@ -48,11 +48,6 @@ RUN case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 1
     && install "/tmp/${name}/hyperfine" /usr/local/bin/hyperfine \
     && rm -rf "/tmp/${name}" /tmp/hyperfine.tar.gz
 RUN install -d -m 1777 /mise /mise/cache /mise/config /mise/installs /mise/shims /bundle /home/corpus
-# Keep the exact Docker seccomp base for the opt-in Chromium profile renderer.
-ADD --checksum=sha256:536529b665dd0972c37bfb569f5d4ac8a53592e7b00752bc39ff063ca9864c74 \
-    https://raw.githubusercontent.com/moby/moby/8af9fe3a36bab3e039862a2ab1cef1880c9b4d03/vendor/github.com/moby/profiles/seccomp/default.json \
-    /opt/plur/share/moby-seccomp.json
-RUN chmod 0444 /opt/plur/share/moby-seccomp.json
 COPY --from=coordinator /opt/corpus-ruby /opt/corpus-ruby
 COPY --from=build /out/plur /opt/plur/bin/plur
 ENV MISE_RUBY_COMPILE=false LANG=C.UTF-8 HOME=/home/corpus PATH=/opt/plur/bin:/mise/yarn/bin:$PATH

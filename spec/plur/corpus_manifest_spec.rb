@@ -21,8 +21,8 @@ RSpec.describe "Container benchmark manifest" do
 
   it "allows localhost networking only for a requested service" do
     manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
-    expect(invoke(manifest, "container-options", "mastodon").first.lines(chomp: true)).to eq(["redis", "false"])
-    expect(invoke(manifest, "container-options", "cfp-app").first.lines(chomp: true)).to eq(["", "false"])
+    expect(invoke(manifest, "container-options", "mastodon").first.lines(chomp: true)).to eq(["redis", ""])
+    expect(invoke(manifest, "container-options", "cfp-app").first.lines(chomp: true)).to eq(["", ""])
     mastodon = YAML.safe_load_file(manifest).fetch("projects").find { |project| project.fetch("name") == "mastodon" }
     expect(mastodon.fetch("env")).to include("REDIS_URL" => nil, "REDIS_HOST" => nil)
 
@@ -36,15 +36,41 @@ RSpec.describe "Container benchmark manifest" do
     end
   end
 
-  it "opts only Open Food Network into sandboxed Chromium with the full spec scope" do
+  it "uses the same non-system scope for Open Food Network and model scopes for the other apps" do
+    entries = YAML.safe_load_file(ROOT_PATH.join("benchmarks", "corpus.yml")).fetch("projects")
+    expect(entries.size).to eq(24)
+    projects = entries.to_h { |entry| [entry.fetch("name"), entry] }
+    ofn = projects.fetch("openfoodnetwork")
+    expect(ofn.fetch("serial")).to eq(%w[bundle exec rspec spec --exclude-pattern spec/system/**/*_spec.rb])
+    expect(ofn.fetch("parallel")).to eq(%w[plur --verbose spec --first-is-1 -n {workers} --exclude-pattern spec/system/**/*_spec.rb])
+    expect(ofn).not_to have_key("timeout")
+    %w[bike-index gumroad].each do |name|
+      expect(projects.fetch(name).fetch("serial")).to include("spec/models")
+      expect(projects.fetch(name).fetch("parallel")).to include("spec/models")
+    end
+  end
+
+  it "records blocked Discourse before requiring a checkout or services" do
     manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
-    expect(invoke(manifest, "container-options", "openfoodnetwork").first.lines(chomp: true)).to eq(["", "true"])
-    entries = YAML.safe_load_file(manifest).fetch("projects")
-    browser_projects = entries.select { |entry| entry["sandboxed_chromium"] }
-    expect(browser_projects.map { |entry| entry.fetch("name") }).to eq(["openfoodnetwork"])
-    project = browser_projects.first
-    expect(project.fetch("serial")).to eq(%w[bundle exec rspec spec])
-    expect(project.fetch("parallel")).to eq(%w[plur --verbose spec --first-is-1 -n {workers}])
+    discourse = YAML.safe_load_file(manifest).fetch("projects").find { |project| project.fetch("name") == "discourse" }
+    expect(discourse.keys).to match_array(%w[name repo ref scope blocked])
+    options, stderr, status = invoke(manifest, "container-options", "discourse")
+    expect(status).to be_success, stderr
+    localhost, reason = options.lines(chomp: true)
+    expect(localhost).to be_empty
+    expect(reason).to include("libvips 8.18", "redis-server")
+    expect(invoke(manifest, "container-options", "rack").first.lines(chomp: true)).to eq(["", ""])
+
+    Dir.mktmpdir("corpus-blocked-", ROOT_PATH.join("tmp")) do |dir|
+      %w[run provision].each do |operation|
+        _, error, result_status = invoke(manifest, operation, "discourse", env: {"CORPUS_EVIDENCE" => dir})
+        expect(result_status).to be_success, error
+        result = JSON.parse(File.read(File.join(dir, "result.json")))
+        expect(result).to include("project" => "discourse", "operation" => operation,
+          "status" => "blocked", "reason" => reason.strip)
+        expect(Dir.children(dir)).to eq(["result.json"])
+      end
+    end
   end
 
   it "rejects mutable upstream references before provisioning" do

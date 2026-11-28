@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/rsanheim/plur/internal/config"
@@ -311,7 +310,11 @@ func setupCableYml(cfg *config.GlobalConfig, result *initResult) error {
 
 	original := string(content)
 
-	modified, skipped := transformCableYml(original)
+	modified, skipped, skippedERB := transformCableYml(original)
+	if skippedERB {
+		result.warnings = append(result.warnings,
+			path+": left redis URL inside ERB unchanged; verify TEST_ENV_NUMBER isolation manually")
+	}
 
 	if skipped {
 		result.alreadyDone = append(result.alreadyDone,
@@ -346,37 +349,28 @@ func setupCableYml(cfg *config.GlobalConfig, result *initResult) error {
 
 // transformCableYml processes config/cable.yml, adding TEST_ENV_NUMBER
 // to redis URLs in the test section.
-func transformCableYml(content string) (string, bool) {
+func transformCableYml(content string) (string, bool, bool) {
 	lines := strings.Split(content, "\n")
 
 	hasRedisURL := false
 	allConfigured := true
-	iterateTestSection(lines, func(_ int, line, trimmed string) {
-		if isRedisURLLine(trimmed) {
+	skippedERB := false
+	inERB := false
+	iterateTestSection(lines, func(i int, line, _ string) {
+		value, _ := splitYAMLValueAndComment(line)
+		if strings.Contains(value, "redis://") {
 			hasRedisURL = true
-			value, _ := splitYAMLValueAndComment(line)
-			if !strings.Contains(value, "TEST_ENV_NUMBER") || transformRedisURLLine(line) != line {
-				allConfigured = false
-			}
+			updated, embedded := transformRedisURLLine(line, inERB)
+			lines[i] = updated
+			skippedERB = skippedERB || embedded
+			allConfigured = allConfigured && strings.Contains(value, "TEST_ENV_NUMBER") && lines[i] == line
+		}
+		start, end := strings.LastIndex(value, "<%"), strings.LastIndex(value, "%>")
+		if start >= 0 || end >= 0 {
+			inERB = start > end
 		}
 	})
-
-	if hasRedisURL && allConfigured {
-		return content, true
-	}
-
-	if !hasRedisURL {
-		return content, false
-	}
-
-	// Transform redis URLs
-	iterateTestSection(lines, func(i int, line, trimmed string) {
-		if isRedisURLLine(trimmed) {
-			lines[i] = transformRedisURLLine(line)
-		}
-	})
-
-	return strings.Join(lines, "\n"), false
+	return strings.Join(lines, "\n"), hasRedisURL && allConfigured, skippedERB
 }
 
 // isRedisURLLine returns true if the line contains a redis:// URL.
@@ -389,7 +383,7 @@ func isRedisURLLine(trimmed string) bool {
 var redisDBRe = regexp.MustCompile(`redis://(?:[^/[:space:]<>"'?#]|<%[^%]*%>)+/([0-9]+)($|[[:space:]"'?#,\]\}])`)
 
 // transformRedisURLLine replaces the Redis database numbers with worker-specific values.
-func transformRedisURLLine(line string) string {
+func transformRedisURLLine(line string, startsInERB bool) (string, bool) {
 	_, comment := splitYAMLValueAndComment(line)
 	body, suffix := line, ""
 	if comment != "" {
@@ -397,27 +391,26 @@ func transformRedisURLLine(line string) string {
 		body, suffix = line[:index], line[index:]
 	}
 
-	matches := redisDBRe.FindAllStringSubmatchIndex(body, -1)
-	for _, match := range slices.Backward(matches) {
-		start, numberStart, numberEnd := match[0], match[2], match[3]
+	skippedERB := false
+	for start := strings.LastIndex(body, "redis://"); start >= 0; start = strings.LastIndex(body[:start], "redis://") {
+		open, close := strings.LastIndex(body[:start], "<%"), strings.LastIndex(body[:start], "%>")
+		if open > close || (open == -1 && close == -1 && startsInERB) {
+			skippedERB = true
+			continue
+		}
+		match := redisDBRe.FindStringSubmatchIndex(body[start:])
+		if match == nil || match[0] != 0 {
+			continue
+		}
+		numberStart, numberEnd := start+match[2], start+match[3]
 		if strings.HasPrefix(body[numberEnd:], "#{") {
 			continue
 		}
 		number := body[numberStart:numberEnd]
 		replacement := "<%= ENV.fetch('TEST_ENV_NUMBER', '" + number + "').to_i %>"
-		if strings.LastIndex(body[:start], "<%") > strings.LastIndex(body[:start], "%>") {
-			switch body[start-1] {
-			case '"':
-				replacement = "#{ENV.fetch('TEST_ENV_NUMBER', '" + number + "').to_i}"
-			case '\'':
-				replacement = "' + ENV.fetch('TEST_ENV_NUMBER', '" + number + "').to_i.to_s + '"
-			default:
-				continue
-			}
-		}
 		body = body[:numberStart] + replacement + body[numberEnd:]
 	}
-	return body + suffix
+	return body + suffix, skippedERB
 }
 
 // warningFilesOrder lists config files that may need manual parallel isolation,
