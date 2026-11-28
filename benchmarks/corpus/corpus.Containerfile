@@ -31,6 +31,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends cmake ffmpeg po
 # Action Pack preloads Selenium drivers for Chromium and Firefox, including on arm64.
 RUN apt-get update && apt-get install -y --no-install-recommends chromium chromium-driver firefox-esr \
     && rm -rf /var/lib/apt/lists/*
+# Alonetone detects upload MIME types and extracts MP3 waveforms.
+RUN case "$TARGETARCH" in \
+    amd64) checksum=4208706c6ae5ffb5761dddf8294eaf648c7ba9fb4d6fc6ec9f021d1bb109ea6e ;; \
+    arm64) checksum=9c7ef10c97ef86422192583ac108d66d1a7ee6f29f049b28a3bb7f88b67ec0d1 ;; \
+    *) exit 1 ;; \
+    esac \
+    && curl -fsSLo /tmp/audiowaveform.deb "https://github.com/bbc/audiowaveform/releases/download/1.10.2/audiowaveform_1.10.2-1-13_${TARGETARCH}.deb" \
+    && echo "$checksum  /tmp/audiowaveform.deb" | sha256sum -c - \
+    && apt-get update && apt-get install -y --no-install-recommends file /tmp/audiowaveform.deb \
+    && rm -rf /var/lib/apt/lists/* /tmp/audiowaveform.deb
 RUN case "$TARGETARCH" in amd64) arch=x86_64 ;; arm64) arch=aarch64 ;; *) exit 1 ;; esac \
     && name="hyperfine-v${HYPERFINE_VERSION}-${arch}-unknown-linux-gnu" \
     && curl -fsSLo /tmp/hyperfine.tar.gz "https://github.com/sharkdp/hyperfine/releases/download/v${HYPERFINE_VERSION}/${name}.tar.gz" \

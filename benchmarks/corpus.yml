@@ -192,7 +192,7 @@ projects:
         cmd: ["yarn", "build:admin-css"]
       -
         cmd: ["yarn", "build:admin-js"]
-    patches: ["patches/alonetone/database.patch"]
+    patches: ["patches/alonetone/database.patch", "patches/alonetone/storage.patch"]
     services: ["mysql"]
     tools: ["ruby", "node"]
     yarn: "1.22.22"
