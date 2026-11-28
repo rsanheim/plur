@@ -326,9 +326,11 @@ projects:
   - name: "openfoodnetwork"
     repo: "https://github.com/openfoodfoundation/openfoodnetwork.git"
     ref: "71d4829cd2f471dbaf9bf94a33a3e6411c5df9d9"
-    scope: "RSpec spec directory excluding browser feature specs"
-    serial: ["bundle", "exec", "rspec", "spec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
-    parallel: ["plur", "--verbose", "spec", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    scope: "Full RSpec spec directory, including system specs"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "--first-is-1", "-n", "{workers}"]
+    sandboxed_chromium: true
+    timeout: 7200
     env:
       RAILS_ENV: "test"
       DISABLE_SPRING: "1"

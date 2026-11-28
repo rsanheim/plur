@@ -21,8 +21,8 @@ RSpec.describe "Container benchmark manifest" do
 
   it "allows localhost networking only for a requested service" do
     manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
-    expect(invoke(manifest, "localhost-service", "mastodon").first.strip).to eq("redis")
-    expect(invoke(manifest, "localhost-service", "cfp-app").first).to be_empty
+    expect(invoke(manifest, "container-options", "mastodon").first.lines(chomp: true)).to eq(["redis", "false"])
+    expect(invoke(manifest, "container-options", "cfp-app").first.lines(chomp: true)).to eq(["", "false"])
     mastodon = YAML.safe_load_file(manifest).fetch("projects").find { |project| project.fetch("name") == "mastodon" }
     expect(mastodon.fetch("env")).to include("REDIS_URL" => nil, "REDIS_HOST" => nil)
 
@@ -34,6 +34,17 @@ RSpec.describe "Container benchmark manifest" do
       expect(status).not_to be_success
       expect(stderr).to include("localhost_service must be a requested service")
     end
+  end
+
+  it "opts only Open Food Network into sandboxed Chromium with the full spec scope" do
+    manifest = ROOT_PATH.join("benchmarks", "corpus.yml")
+    expect(invoke(manifest, "container-options", "openfoodnetwork").first.lines(chomp: true)).to eq(["", "true"])
+    entries = YAML.safe_load_file(manifest).fetch("projects")
+    browser_projects = entries.select { |entry| entry["sandboxed_chromium"] }
+    expect(browser_projects.map { |entry| entry.fetch("name") }).to eq(["openfoodnetwork"])
+    project = browser_projects.first
+    expect(project.fetch("serial")).to eq(%w[bundle exec rspec spec])
+    expect(project.fetch("parallel")).to eq(%w[plur --verbose spec --first-is-1 -n {workers}])
   end
 
   it "rejects mutable upstream references before provisioning" do

@@ -1,0 +1,7 @@
+services:
+  app:
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT]
+    security_opt:
+      - no-new-privileges=true
+      - "seccomp=${CORPUS_CHROMIUM_SECCOMP:?set CORPUS_CHROMIUM_SECCOMP}"

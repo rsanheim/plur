@@ -20,6 +20,9 @@ projects = manifest.fetch("projects").to_h do |entry|
   if project.key?("localhost_service") && (!localhost_service.is_a?(String) || !project.fetch("services", []).include?(localhost_service))
     abort "#{name} localhost_service must be a requested service"
   end
+  unless [true, false].include?(project.fetch("sandboxed_chromium", false))
+    abort "#{name} sandboxed_chromium must be true or false"
+  end
   [name, project]
 end
 abort "duplicate project name" unless projects.size == manifest.fetch("projects").size
@@ -33,15 +36,15 @@ when "list"
   puts names
 when "services"
   puts project.fetch("services", [])
-when "localhost-service"
-  puts project["localhost_service"] if project["localhost_service"]
+when "container-options"
+  puts project["localhost_service"], project.fetch("sandboxed_chromium", false)
 when "matrix", "provision-report"
   expected_mode, report = (operation == "provision-report") ? %w[provision provisioning.json] : %w[run matrix.json]
   rows = names.map do |name|
     project_dir = File.join(dir, name)
     bridge_error = File.join(project_dir, "bridge-error.txt")
     if File.file?(bridge_error)
-      next projects.fetch(name).slice("repo", "ref", "scope").merge("project" => name, "operation" => expected_mode, "status" => "blocked", "reason" => File.read(bridge_error).strip)
+      next projects.fetch(name).slice("repo", "ref", "scope", "sandboxed_chromium").merge("project" => name, "operation" => expected_mode, "status" => "blocked", "reason" => File.read(bridge_error).strip)
     end
     row = JSON.parse(File.read(File.join(project_dir, "result.json")))
     raise "wrong project in #{name}/result.json" unless row.fetch("project") == name
@@ -95,7 +98,7 @@ when "run", "provision"
   service_env["DATABASE_URL"] = "postgres://postgres@postgres:5432" if services.intersect?(%w[postgres pgvector])
   service_env["REDIS_URL"] = "redis://redis:6379/0" if services.include?("redis")
   project_env = service_env.merge(project.fetch("env", {}).transform_values { |value| value&.to_s }).merge("MISE_RUBY_COMPILE" => "false")
-  result = project.slice("name", "repo", "ref", "subdir", "services", "localhost_service", "scope", "workers", "profile")
+  result = project.slice("name", "repo", "ref", "subdir", "services", "localhost_service", "sandboxed_chromium", "scope", "workers", "profile")
   result["env"] = project_env
   result["project"] = name
   result["operation"] = operation

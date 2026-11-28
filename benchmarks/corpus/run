@@ -114,7 +114,7 @@ if "$build_only"; then
 fi
 
 # Pin inputs for the entire run so edits in the checkout cannot mix recipes.
-cp "$here/compose.yaml" "$here/compose.localhost.yaml" "$stage/"
+cp "$here/compose.yaml" "$here/compose.localhost.yaml" "$here/compose.chromium.yaml" "$stage/"
 mkdir "$stage/assets"
 cp -R "$assets/." "$stage/assets/"
 cp "$manifest" "$evidence/manifest.yml"
@@ -154,15 +154,32 @@ for project in "${selected[@]}"; do
     continue
   fi
 
-  localhost_file="$CORPUS_PROJECT_EVIDENCE/localhost-service.txt"
-  if ! "${control[@]}" run --no-deps --rm -T control localhost-service "$project" >"$localhost_file"; then
-    printf 'Could not resolve localhost service\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+  options_file="$CORPUS_PROJECT_EVIDENCE/container-options.txt"
+  if ! "${control[@]}" run --no-deps --rm -T control container-options "$project" >"$options_file"; then
+    printf 'Could not resolve container options\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
     continue
   fi
-  localhost_service="$(<"$localhost_file")"
-  project_compose=(env "CORPUS_EXTERNAL_VOLUMES=$external_volumes" "CORPUS_LOCALHOST_SERVICE=$localhost_service" "${compose[@]}")
+  { IFS= read -r localhost_service; IFS= read -r sandboxed_chromium; } <"$options_file"
+  printf '%s' "$localhost_service" >"$CORPUS_PROJECT_EVIDENCE/localhost-service.txt"
+  chromium_seccomp="$stage/chromium-seccomp.json"
+  project_compose=(env "CORPUS_EXTERNAL_VOLUMES=$external_volumes" "CORPUS_LOCALHOST_SERVICE=$localhost_service"
+    "CORPUS_CHROMIUM_SECCOMP=$chromium_seccomp" "${compose[@]}")
   if [[ -n "$localhost_service" ]]; then
     project_compose+=(-f "$stage/compose.localhost.yaml")
+  fi
+  if [[ "$sandboxed_chromium" == true ]]; then
+    if [[ "$CORPUS_UID" == 0 ]]; then
+      printf 'Sandboxed Chromium requires running the corpus as a non-root user\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+      continue
+    fi
+    if ! chromium_profile="$("${control[@]}" run --no-deps --rm -T --entrypoint /opt/corpus-ruby/bin/ruby control \
+        /opt/plur/benchmarks/corpus/chromium-seccomp.rb /opt/plur/share/moby-seccomp.json)" || [[ -z "$chromium_profile" ]]; then
+      printf 'Could not render Chromium seccomp profile\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+      continue
+    fi
+    printf '%s\n' "$chromium_profile" >"$chromium_seccomp"
+    cp "$chromium_seccomp" "$CORPUS_PROJECT_EVIDENCE/chromium-seccomp.json"
+    project_compose+=(-f "$stage/compose.chromium.yaml")
   fi
   project_compose+=(-p "corpus-$CORPUS_RUN_ID-app-$project")
   services=()
