@@ -169,7 +169,7 @@ for project in "${selected[@]}"; do
   service_count=0
   while IFS= read -r service; do
     case "$service" in
-      postgres|pgvector|redis|mysql|search) services+=("$service"); project_compose+=(--profile "$service"); service_count=$((service_count + 1)) ;;
+      postgres|pgvector|redis|mysql|search|elasticsearch|dynamodb|minio) services+=("$service"); project_compose+=(--profile "$service"); service_count=$((service_count + 1)) ;;
       *) printf 'Unsupported Compose service %s\n' "$service" >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"; break ;;
     esac
   done <"$services_file"

@@ -362,9 +362,18 @@ projects:
     scope: "RSpec spec/models only; excludes separate Rails tests"
     serial: ["bin/rspec", "spec/models"]
     parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
+    timeout: 7200
     env:
       RAILS_ENV: "test"
       DISABLE_SPRING: "1"
+      CI: "true"
+      ELASTICSEARCH_HOST: "http://elasticsearch:9200"
+      DYNAMODB_ENDPOINT: "http://dynamodb:8000"
+      CORPUS_DYNAMODB_TABLE_PREFIX: "corpus_gumroad_"
+      AWS_ACCESS_KEY_ID: "CorpusLocalOnly"
+      AWS_SECRET_ACCESS_KEY: "CorpusLocalOnly"
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_S3_ENDPOINT: "http://minio:9000"
       REDIS_HOST: "redis:6379/10"
       SIDEKIQ_REDIS_HOST: "redis:6379/11"
       RPUSH_REDIS_HOST: "redis:6379/12"
@@ -376,13 +385,41 @@ projects:
       DATABASE_PORT: "3306"
       DATABASE_USERNAME: "root"
       DATABASE_PASSWORD: "corpus-local-only"
-    services: ["mysql", "redis"]
+      MISE_NODE_VERSION: "22.23.4"
+      NODE_ENV: "test"
+    services: ["mysql", "redis", "elasticsearch", "dynamodb", "minio"]
+    tools: ["ruby", "node"]
     prepare:
+      - cmd: ["corepack", "npm", "ci", "--no-audit", "--no-fund"]
       -
         cmd: ["bin/rails", "db:create", "db:schema:load"]
       -
         cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
-    patches: ["patches/gumroad/database.patch"]
+      - cmd: ["bundle", "exec", "rake", "js:export", "pages_tailwind:build", "vite:build_all", "vite:build_widget"]
+      - cmd:
+          - bin/rails
+          - runner
+          - |
+            raise "expected run-owned MinIO" unless Rails.env.test? && AWS_S3_ENDPOINT == "http://minio:9000"
+            s3 = Aws::S3::Client.new
+            [S3_BUCKET, INVOICES_S3_BUCKET].each do |bucket|
+              s3.create_bucket(bucket: bucket)
+              s3.put_bucket_versioning(bucket: bucket, versioning_configuration: {status: "Enabled"})
+              s3.put_bucket_policy(bucket: bucket, policy: JSON.generate(
+                Version: "2012-10-17",
+                Statement: [{Effect: "Allow", Principal: "*", Action: "s3:GetObject", Resource: "arn:aws:s3:::#{bucket}/*"}]
+              ))
+            end
+            %w[private public].each do |visibility|
+              Rails.root.join("docker/fixture-files-#{visibility}.txt").readlines(chomp: true).reject(&:empty?).each do |name|
+                path = Rails.root.join("spec/support/fixtures", name)
+                File.open(path, "rb") do |body|
+                  content_type = Marcel::MimeType.for(path, name: name)
+                  s3.put_object(bucket: S3_BUCKET, key: "specs/#{name}", body: body, content_type: content_type)
+                end
+              end
+            end
+    patches: ["patches/gumroad/database.patch", "patches/gumroad/elasticsearch-worker.patch", "patches/gumroad/dynamodb-worker.patch"]
   - name: "discourse"
     repo: "https://github.com/discourse/discourse.git"
     ref: "ac77474119d494def39d3f7d24487d1cddfbac04"
