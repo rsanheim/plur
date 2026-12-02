@@ -37,6 +37,23 @@ func TestJobRunCommand_Bare(t *testing.T) {
 	assert.Equal(t, []string{"bin/rake", "install"}, cmd.Args)
 }
 
+func TestJobRunCommand_MinitestBatch(t *testing.T) {
+	run := JobRun{
+		Job: framework.Job{
+			Name:      "minitest",
+			Cmd:       []string{"bundle", "exec", "ruby", "-Itest"},
+			Framework: framework.Framework{TargetMode: framework.TargetModeRubyRequire},
+		},
+		Targets: NewTargetSet("test/first_test.rb", "test/second test_test.rb"),
+	}
+
+	cmd := run.Command(t.TempDir())
+
+	require.Len(t, cmd.Args, 9)
+	assert.Equal(t, []string{"bundle", "exec", "ruby", "-Itest", "-e"}, cmd.Args[:5])
+	assert.Equal(t, []string{"--", "test/first_test.rb", "test/second test_test.rb"}, cmd.Args[6:])
+}
+
 func TestJobRunCommand_JobEnvOverridesInherited(t *testing.T) {
 	t.Setenv("PLUR_TEST_VAR", "from-environ")
 	run := JobRun{

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Fix Enter in Minitest watch mode so it runs all matching tests. [#131](https://github.com/rsanheim/plur/issues/131)
+
 ## v0.82.2 - 2026-11-28
 
 * Fix "Failed examples" rerun commands on multi-worker RSpec runs. When failing examples share a line (loops, shared examples), plur now prints the same rerun line as RSpec, with the example id (`rspec ./spec/foo_spec.rb[1:1]`), instead of a `file:line` that reruns every example on that line. [#222](https://github.com/rsanheim/plur/pull/222)
