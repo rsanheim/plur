@@ -5,7 +5,7 @@
   ],
   "packageRules": [
     {
-      "description": "Skip Docker images hosted on the private tailnet registry",
+      "description": "Skip Docker images hosted on private registry",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["registry.shark-tet.ts.net/**"],
       "enabled": false
