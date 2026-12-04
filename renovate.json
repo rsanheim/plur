@@ -1,0 +1,14 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "packageRules": [
+    {
+      "description": "Skip Docker images hosted on private registry",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.shark-tet.ts.net/**"],
+      "enabled": false
+    }
+  ]
+}

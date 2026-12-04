@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-* Fix Enter in Minitest watch mode so it runs all matching tests. [#131](https://github.com/rsanheim/plur/issues/131)
+## v0.82.3 - 2026-12-04
+
+* Fix Enter in Minitest watch mode so it runs all matching tests. [#227](https://github.com/rsanheim/plur/pull/227)
+* Reduce runtime-cache size and load large caches in parallel. Plur rebuilds existing timing data on the next full test run after upgrading. [#218](https://github.com/rsanheim/plur/pull/218)
+* Update Bundler to 4.1.1, refresh development gems, and remove Guard. Update the Rails fixture to websocket-driver 0.9.1 and websocket-extensions 0.3.0. [#226](https://github.com/rsanheim/plur/pull/226), [#225](https://github.com/rsanheim/plur/pull/225), [#224](https://github.com/rsanheim/plur/pull/224)
 
 ## v0.82.2 - 2026-11-28
 
