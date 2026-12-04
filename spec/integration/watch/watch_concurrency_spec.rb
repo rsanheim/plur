@@ -163,7 +163,7 @@ RSpec.describe "plur watch run scheduling" do
 
   # Watch ignores mtime-only updates, so each recorded save changes content.
   def touch(path)
-    path.write(path.read + "\n# touched by spec\n")
+    path.open("a") { |file| file.puts "# touched by spec" }
   end
 
   def wait_for_child_job_start(project)

@@ -242,6 +242,9 @@ RSpec.describe "Plur Rails and Rake commands" do
           test_dbs = default_rails_dir.glob("storage/test?.sqlite3")
           expect(test_dbs.count).to eq(0)
 
+          # Rails checks the development DB before purging each worker's test DB.
+          # Create it once so the workers don't race to initialize SQLite.
+          system({"RAILS_ENV" => "development"}, "bin/rails", "db:create", exception: true)
           result = run_plur("rails", "db:test:prepare", "-n", "7", allow_error: true)
           expect(result.status).to eq(0), "rails db:test:prepare failed: #{result.err}"
 
