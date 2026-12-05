@@ -1,7 +1,7 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    appraisal2 (3.2.6)
+    appraisal2 (3.2.8)
       bundler (>= 1.17.3)
       rake (>= 10)
       thor (>= 0.14)
@@ -112,7 +112,7 @@ DEPENDENCIES
   turbo_tests
 
 CHECKSUMS
-  appraisal2 (3.2.6) sha256=6664d2404b9fe160dfbbed4dd9b78e7b9146402bc3468ff92ba78c1878bc318a
+  appraisal2 (3.2.8) sha256=ab0b1a549826d536cf53dc716ff114708107b1b9b3e3aea54d7125e526d52142
   ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
   backspin (0.15.1) sha256=5171bb45d291601cfe0b6324081de9d8b498b8f23823a9ea89fe95cdfb85efea
   benchmark (0.5.0) sha256=465df122341aedcb81a2a24b4d3bd19b6c67c1530713fd533f3ff034e419236c
