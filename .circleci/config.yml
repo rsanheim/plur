@@ -10,7 +10,7 @@ parameters:
 
 orbs:
   ruby: circleci/ruby@2.6.0
-  go: circleci/go@3.0.3
+  go: circleci/go@3.0.4
 
 jobs:
   build-and-test-go:
