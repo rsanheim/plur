@@ -150,10 +150,15 @@ func (r *Runner) groupFiles() ([]testruntime.FileGroup, map[string]splitChunk) {
 // workers. A user's -e/--example filter overrides RSpec exclusion filters, so
 // every chunk would run every match; such runs are not split.
 func (r *Runner) shouldSplit() bool {
-	return r.job.Framework.Name == "rspec" && r.config.WorkerCount > 1 && r.config.RspecSplit &&
-		!slices.ContainsFunc(r.extraArgs, func(arg string) bool {
-			return arg == "-e" || arg == "-E" || strings.HasPrefix(arg, "--example")
-		})
+	if r.job.Framework.Name != "rspec" || r.config.WorkerCount <= 1 || !r.config.RspecSplit {
+		return false
+	}
+	for _, arg := range r.extraArgs {
+		if strings.HasPrefix(arg, "-e") || strings.HasPrefix(arg, "-E") || strings.HasPrefix(arg, "--example") {
+			return false
+		}
+	}
+	return true
 }
 
 // splitChunk is one share of a split file: chunk index of count.
@@ -242,7 +247,7 @@ func checkSplit(results []WorkerResult) error {
 				continue
 			}
 			if other := results[w].SplitIDs[file]; other != ids {
-				return fmt.Errorf("rspec-split: workers loaded different examples from %s: worker %d loaded %d (digest %s), worker %d loaded %d (digest %s); a split file must define the same examples in every worker",
+				return fmt.Errorf("rspec-split: workers loaded different examples from %s: worker %d loaded %d (digest %s), worker %d loaded %d (digest %s); a split file must define the same examples in every worker; rerun without --rspec-split to see test results",
 					file, w, other.Count, other.Digest, i, ids.Count, ids.Digest)
 			}
 		}
@@ -252,7 +257,7 @@ func checkSplit(results []WorkerResult) error {
 	for _, result := range results {
 		for _, test := range result.Tests {
 			if ran[test.TestID] {
-				return fmt.Errorf("rspec-split: example %s ran more than once", test.TestID)
+				return fmt.Errorf("rspec-split: example %s ran more than once; rerun without --rspec-split to see test results", test.TestID)
 			}
 			ran[test.TestID] = true
 		}

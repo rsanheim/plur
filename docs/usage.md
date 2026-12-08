@@ -257,8 +257,8 @@ Plur saves test timings in `$PLUR_HOME/runtime/<project-hash>.json`. Run `plur d
 
 ### `--rspec-split` (EXPERIMENTAL)
 
-`--rspec-split` is an opt-in, RSpec-only flag that shares long-running spec files across workers, so one slow file no longer
-sets the length of the whole run.
+`--rspec-split` is an opt-in, RSpec-only flag that shares a long-running spec file across several workers, so a slow file
+runs in parallel with itself instead of in a single worker.
 
 ```bash
 plur --rspec-split -n 8
@@ -277,13 +277,17 @@ How it works:
 - Shared examples split with the spec file that includes them.
 - `--tag` and your own exclusion filters still apply to split files.
 - `plur --dry-run` shows each worker's `PLUR_SPLIT` plan.
-- Plur fails the run if workers load different examples from a split file, or if any example runs more than once.
+- Plur fails the run if workers load a different set of examples from a split file, or if any example runs more than once.
 
 Limitations:
 
-- `before(:all)` / `before(:context)` hooks run once in every worker that holds a chunk of the file.
-- Examples must be defined the same way in every worker. A file whose examples depend on `TEST_ENV_NUMBER` or other per-worker
-  state fails the run.
+- `before(:all)` / `before(:context)` hooks run once in every worker that holds a chunk of the file. A file whose context hooks
+  bind a fixed port or hold another exclusive resource fails when split.
+- Examples must be defined the same way and in the same order in every worker. A file whose examples depend on `TEST_ENV_NUMBER`
+  or other per-worker state fails the run. Plur does not detect examples defined in a different order per worker (for example,
+  from a shuffled list): some run twice and others never run.
+- A top-level example group defined in a support file that spec files `require` runs in every worker that loads it, and a split
+  run fails with "ran more than once".
 - Plur does not split when passthrough args include `-e`, `-E`, or `--example`, because RSpec then ignores exclusion filters.
   `file:line` and `file[id]` targets are never split.
 - Replacing RSpec's exclusion filters (`config.exclusion_filter = ...`) removes plur's split filter, and the run fails with a duplicate

@@ -96,7 +96,7 @@ func TestCheckSplit(t *testing.T) {
 		{SplitIDs: ids, Tests: test("./spec/slow_spec.rb[1:1]")},
 		{SplitIDs: ids, Tests: test("./spec/slow_spec.rb[1:1]")},
 	})
-	require.EqualError(t, err, "rspec-split: example ./spec/slow_spec.rb[1:1] ran more than once")
+	require.EqualError(t, err, "rspec-split: example ./spec/slow_spec.rb[1:1] ran more than once; rerun without --rspec-split to see test results")
 }
 
 func TestShouldSplit(t *testing.T) {
@@ -118,6 +118,8 @@ func TestShouldSplit(t *testing.T) {
 		{"example filter", splitCfg, rspecJob, []string{"-e", "adds"}, false},
 		{"long example filter", splitCfg, rspecJob, []string{"--example=adds"}, false},
 		{"example regex filter", splitCfg, rspecJob, []string{"-E", "add.*"}, false},
+		{"attached example filter", splitCfg, rspecJob, []string{"-eadds"}, false},
+		{"attached example regex filter", splitCfg, rspecJob, []string{"-Eadd.*"}, false},
 		{"tag filter", splitCfg, rspecJob, []string{"--tag", "slow"}, true},
 		{"all conditions met", splitCfg, rspecJob, nil, true},
 	}
