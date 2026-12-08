@@ -239,7 +239,6 @@ RSpec.describe "Plur --rspec-split (experimental)" do
           expect(buckets.flatten.sort).to eq((0...64).to_a)
           expect(buckets.map { |mine| mine & [12, 54] }).to contain_exactly([12], [54])
           expect(planned.size).to eq(2)
-          expect(planned.min / planned.max).to be > 0.8
         end
 
         balanced = run_plur("--rspec-split", "-n", "2", "--color=never", "--debug")

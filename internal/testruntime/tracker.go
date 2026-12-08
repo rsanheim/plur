@@ -92,11 +92,13 @@ func (rt *RuntimeTracker) SplitWeights(filePath string) []float64 {
 
 	weights := make([]float64, SplitBuckets)
 	for b := range weights {
-		if len(seconds) == SplitBuckets && total > 0 {
-			weights[b] = seconds[b] / total
-		} else {
-			weights[b] = 1.0 / SplitBuckets
-		}
+		weights[b] = 1.0 / SplitBuckets
+	}
+	if len(seconds) != SplitBuckets || total <= 0 {
+		return weights
+	}
+	for b := range weights {
+		weights[b] = seconds[b] / total
 	}
 	return weights
 }
@@ -119,15 +121,14 @@ func (rt *RuntimeTracker) AddSplitSeconds(notification types.TestCaseNotificatio
 }
 
 // SaveToFile replaces the cached runtime of every file that ran and still
-// exists. Bucket seconds are saved for files split this run, and refreshed for
-// files that already have them.
+// exists. Bucket seconds are saved only for files split this run.
 func (rt *RuntimeTracker) SaveToFile() error {
 	for filePath, runtime := range rt.fileRuntimes {
 		if _, err := os.Stat(filePath); err != nil {
 			continue
 		}
 		entry := FileEntry{RuntimeSeconds: runtime}
-		if rt.split[filePath] || rt.cache.Files[filePath].SplitSeconds != nil {
+		if rt.split[filePath] {
 			entry.SplitSeconds = rt.splitSeconds[filePath]
 		}
 		rt.cache.Files[filePath] = entry

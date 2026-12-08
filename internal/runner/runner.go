@@ -212,8 +212,11 @@ func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[stri
 
 		chunkBuckets := make([][]int, count)
 		chunkWeights := make([]float64, count)
-		for _, b := range buckets {
+		for i, b := range buckets {
 			lightest := slices.Index(chunkWeights, slices.Min(chunkWeights))
+			if weights[b] == 0 {
+				lightest = i % count // spread empty buckets, where examples added since may land
+			}
 			chunkBuckets[lightest] = append(chunkBuckets[lightest], b)
 			chunkWeights[lightest] += weights[b]
 		}

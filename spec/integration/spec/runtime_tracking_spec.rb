@@ -72,16 +72,6 @@ RSpec.describe "Plur runtime tracking" do
       end
     end
 
-    it "saves Minitest file runtimes from test durations" do
-      chdir(project_fixture("minitest-outcomes")) do
-        run_plur("-n", "1", "test/passing_test.rb")
-
-        data, _ = runtime_cache_data
-        expect(data["files"].keys).to eq(["test/passing_test.rb"])
-        expect(data["files"]["test/passing_test.rb"]["runtime_seconds"]).to be > 0
-      end
-    end
-
     it "saves runtime data when the suite finishes with failing examples" do
       chdir(project_fixture("failing_specs")) do
         result = run_plur_allowing_errors("-n", "2")

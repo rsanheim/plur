@@ -203,14 +203,14 @@ func TestSplitWeights(t *testing.T) {
 func TestSaveToFile_SplitSeconds(t *testing.T) {
 	tempDir := t.TempDir()
 	split := writeFixtureSpec(t, tempDir, "split_spec.rb")
-	resplit := writeFixtureSpec(t, tempDir, "resplit_spec.rb")
+	unsplit := writeFixtureSpec(t, tempDir, "unsplit_spec.rb")
 	plain := writeFixtureSpec(t, tempDir, "plain_spec.rb")
 	recorded := make([]float64, SplitBuckets)
 	recorded[0] = 9.0
-	rt := trackerWithCache(t, map[string]FileEntry{resplit: {RuntimeSeconds: 9.0, SplitSeconds: recorded}})
+	rt := trackerWithCache(t, map[string]FileEntry{unsplit: {RuntimeSeconds: 9.0, SplitSeconds: recorded}})
 
 	rt.TrackSplit(split)
-	for _, file := range []string{split, resplit, plain} {
+	for _, file := range []string{split, unsplit, plain} {
 		rt.AddRuntime(file, 1.0)
 		rt.AddSplitSeconds(types.TestCaseNotification{
 			FilePath:              file,
@@ -225,7 +225,7 @@ func TestSaveToFile_SplitSeconds(t *testing.T) {
 	want := make([]float64, SplitBuckets)
 	want[SplitBucket("1:1")] = 0.5
 	assert.Equal(t, want, files[split].SplitSeconds, "saved for a file split this run")
-	assert.Equal(t, want, files[resplit].SplitSeconds, "refreshed for a file that already has them")
+	assert.Nil(t, files[unsplit].SplitSeconds, "dropped for a file not split this run")
 	assert.Nil(t, files[plain].SplitSeconds, "omitted for a file never split")
 }
 

@@ -274,9 +274,9 @@ How it works:
 - Each example's RSpec id hashes into one of 64 buckets. Each worker gets the whole file plus its bucket numbers in `PLUR_SPLIT`
   (`plur --dry-run` shows them, e.g. `{"spec/slow_spec.rb":[64,[0,3,17]]}`) and keeps the examples in its buckets, so every
   example runs in exactly one worker.
-- For a split file, the runtime cache also keeps `split_seconds`: the example seconds in each bucket. Plur gives buckets, heaviest
-  first, to the lightest chunk, so chunks take similar time, and makes no more chunks than buckets with recorded time. A file's
-  first split run has no bucket seconds, so every bucket weighs the same.
+- When a run splits a file, the runtime cache also saves `split_seconds` for it: the example seconds in each bucket. The next
+  split gives buckets, heaviest first, to the lightest chunk, so chunks take similar time, and makes no more chunks than buckets
+  with recorded time. Without bucket seconds, as on a file's first split run, every bucket weighs the same.
 - Shared examples split with the spec file that includes them.
 - `--tag` and your own exclusion filters still apply to split files.
 - Plur fails the run if workers load a different set of examples from a split file, or if any example runs more than once.
@@ -294,9 +294,8 @@ Examples generated in a simple loop and plain `it_behaves_like` shared examples 
   "ran more than once". So does replacing RSpec's exclusion filters (`config.exclusion_filter = ...`).
 - Plur skips splitting when passthrough args include `-e`, `-E`, or `--example`. `file:line` and `file[id]` targets are never split.
 - Splitting is driven by file runtimes: a cold run (no runtime cache entries yet) falls back to file-level grouping. A file with
-  no recorded runtime is still split when there are fewer files than workers.
-- With `config.example_status_persistence_file_path` set, every RSpec worker rewrites that file under a lock as it exits, so on very
-  large suites with many workers, workers finish one after another.
+  no recorded runtime counts as 1 second, so it is split when that is more than a worker's share, as when there are fewer files
+  than workers.
 
 Splitting is experimental, and its behavior may change between releases.
 
