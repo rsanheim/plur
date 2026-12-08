@@ -168,6 +168,17 @@ func TestTestCollector_BuildResult_Success(t *testing.T) {
 	assert.Equal(t, 0, failureCount)
 }
 
+func TestTestCollector_BuildResult_FileSeconds(t *testing.T) {
+	collector := NewTestCollector()
+	assert.Nil(t, collector.BuildResult().FileSeconds)
+
+	collector.AddNotification(types.FileRuntimeNotification{FilePath: "spec/a_spec.rb", Duration: time.Second})
+	collector.AddNotification(types.FileRuntimeNotification{FilePath: "spec/b_spec.rb", Duration: 250 * time.Millisecond})
+	collector.AddNotification(types.FileRuntimeNotification{FilePath: "spec/a_spec.rb", Duration: 500 * time.Millisecond})
+
+	assert.Equal(t, map[string]float64{"spec/a_spec.rb": 1.5, "spec/b_spec.rb": 0.25}, collector.BuildResult().FileSeconds)
+}
+
 func TestTestCollector_SuiteStartedPreservesLoadTime(t *testing.T) {
 	collector := NewTestCollector()
 

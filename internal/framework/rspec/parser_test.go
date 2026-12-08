@@ -2,6 +2,7 @@ package rspec
 
 import (
 	"testing"
+	"time"
 
 	"github.com/rsanheim/plur/internal/types"
 	"github.com/stretchr/testify/assert"
@@ -60,6 +61,20 @@ func TestOutputParser_ParseLine_GroupStartedTracksCurrentFileWithoutNotification
 	require.True(t, consumed)
 	assert.Empty(t, notifications)
 	assert.Equal(t, "spec/calculator_spec.rb", parser.CurrentFile())
+}
+
+func TestOutputParser_ParseLine_GroupFinishedReportsTopLevelGroupRuntime(t *testing.T) {
+	parser := &outputParser{}
+
+	notifications, consumed := parser.ParseLine(`PLUR_JSON:{"type":"group_finished","group":{"description":"nested"}}`)
+	require.True(t, consumed)
+	assert.Empty(t, notifications)
+
+	notifications, consumed = parser.ParseLine(`PLUR_JSON:{"type":"group_finished","group":{"description":"Calculator","file_path":"./spec/calculator_spec.rb","run_time":1.5}}`)
+	require.True(t, consumed)
+	assert.Equal(t, []types.TestNotification{
+		types.FileRuntimeNotification{FilePath: "spec/calculator_spec.rb", Duration: 1500 * time.Millisecond},
+	}, notifications)
 }
 
 func TestOutputParser_ParseLine_ExamplePassedCarriesIdentityFields(t *testing.T) {

@@ -74,8 +74,11 @@ func TestCache_SaveAndReload(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cache.json")
 
+	splitSeconds := make([]float64, SplitBuckets)
+	splitSeconds[5] = 1.25
 	cache := NewCache()
 	cache.Files["spec/foo_spec.rb"] = FileEntry{RuntimeSeconds: 2.5}
+	cache.Files["spec/split_spec.rb"] = FileEntry{RuntimeSeconds: 1.25, SplitSeconds: splitSeconds}
 
 	savedAt := time.Date(2026, 5, 22, 15, 4, 5, 0, time.UTC)
 	require.NoError(t, SaveCache(cache, path, "plur-test", "/Users/example/project", savedAt))
@@ -86,7 +89,10 @@ func TestCache_SaveAndReload(t *testing.T) {
 	assert.Equal(t, "/Users/example/project", reloaded.Run.Cwd)
 	assert.Equal(t, "2026-05-22T15:04:05Z", reloaded.Run.LastRunAt)
 
-	assert.Equal(t, map[string]FileEntry{"spec/foo_spec.rb": {RuntimeSeconds: 2.5}}, reloaded.Files)
+	assert.Equal(t, map[string]FileEntry{
+		"spec/foo_spec.rb":   {RuntimeSeconds: 2.5},
+		"spec/split_spec.rb": {RuntimeSeconds: 1.25, SplitSeconds: splitSeconds},
+	}, reloaded.Files)
 }
 
 // Caches written with per-example records and source stamps keep their file
