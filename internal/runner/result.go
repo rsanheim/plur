@@ -28,6 +28,7 @@ type WorkerResult struct {
 	ErrorCount     int
 	PendingCount   int
 	Tests          []types.TestCaseNotification // All test notifications
+	SplitIDs       map[string]types.SplitIDs    // ids loaded per split file, from RSpec's start
 
 	// Formatted output from RSpec
 	FormattedFailures string

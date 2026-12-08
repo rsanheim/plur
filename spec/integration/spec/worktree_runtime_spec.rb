@@ -53,12 +53,13 @@ RSpec.describe "Runtime history across linked worktrees" do
     end
   end
 
-  it "shows loaded runtime counts in doctor and tolerates a corrupt cache" do
+  it "tolerates a corrupt cache in doctor" do
     run_specs(@checkout)
     path = cache_path(@checkout)
-    expect(run_plur("-C", @checkout, "doctor").out).to include("1 files / 2 examples")
     File.write(path, "invalid JSON")
-    expect(run_plur("-C", @checkout, "doctor").out).to include("(file exists)")
+    output = run_plur("-C", @checkout, "doctor").out
+    expect(output).to include("Runtime Data:     #{path}")
+    expect(output).not_to include("(file does not exist)")
   end
 
   it "discovers Git identity in one command with optional locking disabled" do
@@ -76,6 +77,7 @@ RSpec.describe "Runtime history across linked worktrees" do
     expect(cache_path(@worktree)).to eq(path)
     result = run_specs(@worktree, "--dry-run", "--debug")
     expect(result.err).to include("Using runtime-based grouped execution")
+    expect(run_specs(@worktree, "--rspec-split", "--dry-run").err).to include(%(PLUR_SPLIT='{"spec/timed_spec.rb":[2,))
     run_specs(@worktree)
     expect(Dir.glob(File.join(plur_home, "runtime", "*.json"))).to eq([path])
   end
@@ -98,22 +100,15 @@ RSpec.describe "Runtime history across linked worktrees" do
     expect(Dir.glob(File.join(plur_home, "runtime", "*.json")).size).to eq(2)
   end
 
-  it "does not use or change another worktree's example selectors" do
+  it "does not change the shared cache from a focused run in another worktree" do
     run_specs(@checkout)
     path = cache_path(@checkout)
-    original = JSON.parse(File.read(path))
-    entry = original.fetch("files").fetch("spec/timed_spec.rb")
-    # Matching timestamps must not bypass checkout isolation.
-    source = File.stat(File.join(@worktree, "spec/timed_spec.rb"))
-    entry["mtime_unix_nano"] = source.mtime.to_i * 1_000_000_000 + source.mtime.nsec
-    File.write(path, JSON.generate(original))
-    result = run_specs(@worktree, "--rspec-split", "--dry-run", "--debug")
-    expect(result.err).not_to include("rspec-split applied")
+    original = JSON.parse(File.read(path)).fetch("files")
     run_plur("-C", @worktree, "-n", "1", "spec/timed_spec.rb:2")
-    expect(JSON.parse(File.read(path)).fetch("files")).to eq(original.fetch("files"))
+    expect(JSON.parse(File.read(path)).fetch("files")).to eq(original)
   end
 
-  it "preserves selectors when a focused run uses changed source" do
+  it "does not change the cache when a focused run uses changed source" do
     run_specs(@checkout)
     path = cache_path(@checkout)
     original = JSON.parse(File.read(path)).fetch("files")

@@ -288,7 +288,7 @@ func TestRunner_WorkerCountAdjustment(t *testing.T) {
 		files := []string{"a_test.rb", "b_test.rb"} // Only 2 files
 		runner, err := NewRunner(cfg, files, testJob, nil)
 		require.NoError(t, err)
-		groups := runner.groupFiles()
+		groups, _ := runner.groupFiles()
 		assert.Len(t, groups, 2, "should have 2 groups")
 
 		// Run should work without error
