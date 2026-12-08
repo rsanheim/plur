@@ -49,12 +49,11 @@ func computeRuntimeFilePath(runtimeDir string) (string, string, error) {
 		}
 	}
 
-	name = strings.Trim(unsafeNameChars.ReplaceAllString(name, "-"), "-.")
-	if len(name) > 60 {
-		name = name[:60]
-	}
+	name = unsafeNameChars.ReplaceAllString(name, "-")
+	name = strings.Trim(name[:min(len(name), 60)], "-.")
 	hash := sha256.Sum256([]byte(identity))
-	return filepath.Join(runtimeDir, name+"-"+hex.EncodeToString(hash[:8])+".json"), cwd, nil
+	fileName := strings.TrimLeft(name+"-"+hex.EncodeToString(hash[:8]), "-") + ".json"
+	return filepath.Join(runtimeDir, fileName), cwd, nil
 }
 
 func canonicalPath(path string) string {
