@@ -250,7 +250,9 @@ Suites with only a few large test files may benefit less.
 Plur saves test timings in `$PLUR_HOME/runtime/<project-hash>.json`. Run `plur doctor` to see the cache path.
 
 - Git worktrees share timings for the same repo. Without Git, the working directory is used.
-- Plur stores one runtime per spec file.
+- Plur stores one runtime per spec file. For RSpec it is the time spent in the file's top-level example groups, including
+  `before(:all)` and `after(:all)` hooks; for Minitest it is the sum of test durations. Files split by `--rspec-split` also keep
+  per-bucket times (see below).
 - Complete runs with examples save timings, including runs with failures.
 - Focused (`file:line`), `--tag`, and passthrough-argument runs (including `-- --fail-fast`) save nothing.
 - Plur skips saving when it errors or the run is aborted. A worker that stops early, such as from `--fail-fast` in `.rspec`, records no timings.
@@ -270,8 +272,12 @@ How it works:
 - Splitting requires `--rspec-split`, an RSpec job, and more than one worker.
 - A file is split only if its recorded runtime exceeds the per-worker budget (`total_runtime / worker_count`). It is split into
   `min(workers, ceil(runtime / budget))` chunks, and plur balances those chunks across workers like files.
-- Each worker gets the whole file plus its chunk numbers in `PLUR_SPLIT` (`plur --dry-run` shows them), and keeps the examples
-  whose RSpec id hashes into its chunks, so chunks hold roughly equal numbers of examples and every example runs in exactly one chunk.
+- Each example's RSpec id hashes into one of 64 buckets. Each worker gets the whole file plus its bucket numbers in `PLUR_SPLIT`
+  (`plur --dry-run` shows them, e.g. `{"spec/slow_spec.rb":[64,[0,3,17]]}`) and keeps the examples in its buckets, so every
+  example runs in exactly one worker.
+- For a split file, the runtime cache also keeps `split_seconds`: the example seconds in each bucket. Plur gives buckets, heaviest
+  first, to the lightest chunk, so chunks take similar time, and makes no more chunks than buckets with recorded time. A file's
+  first split run has no bucket seconds, so every bucket weighs the same.
 - Shared examples split with the spec file that includes them.
 - `--tag` and your own exclusion filters still apply to split files.
 - Plur fails the run if workers load a different set of examples from a split file, or if any example runs more than once.
@@ -289,6 +295,9 @@ Examples generated in a simple loop and plain `it_behaves_like` shared examples 
   "ran more than once". So does replacing RSpec's exclusion filters (`config.exclusion_filter = ...`).
 - Plur skips splitting when passthrough args include `-e`, `-E`, or `--example`. `file:line` and `file[id]` targets are never split.
 - Splitting is driven by file runtimes: a cold run (no runtime cache entries yet) falls back to file-level grouping.
+- With `config.example_status_persistence_file_path` set, every RSpec worker rewrites that file under a lock as it exits, so workers
+  finish one after another, split or not: about 0.45 s per worker on rubocop (34.6k examples, 4.4 MB file, 16 workers), growing
+  with workers and examples. Skip the setting when `ENV["TEST_ENV_NUMBER"]` is set to avoid it.
 
 Splitting is experimental, and its behavior may change between releases.
 
