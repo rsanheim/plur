@@ -84,7 +84,7 @@ RSpec.describe "Plur --rspec-split (experimental)" do
     end
   end
 
-  it "runs only the tagged examples of a split file with --tag" do
+  it "honors --tag inclusions and exclusions in a split file" do
     tmp_root = ROOT_PATH.join("tmp")
     FileUtils.mkdir_p(tmp_root)
 
@@ -111,6 +111,12 @@ RSpec.describe "Plur --rspec-split (experimental)" do
         aggregate_failures do
           expect(result.err).to include("rspec-split applied")
           expect(result.out).to include("2 examples, 0 failures")
+        end
+
+        excluded = run_plur("--rspec-split", "-n", "2", "--tag", "~slow", "--color=never", "--debug")
+        aggregate_failures do
+          expect(excluded.err).to include("rspec-split applied")
+          expect(excluded.out).to include("5 examples, 0 failures")
         end
       end
     end

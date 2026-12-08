@@ -4,6 +4,27 @@ require "json"
 require "zlib"
 
 module Plur
+  # PLUR_SPLIT maps a spec file to [chunk count, this worker's chunk indexes],
+  # e.g. {"spec/slow_spec.rb": [3, [0, 2]]}. Every worker loads the whole file
+  # and hashes the same scoped ids, so each example runs in exactly one chunk.
+  # Keys match rerun_file_path, so shared examples split with the spec that
+  # includes them. SPLIT_IDS holds the ids seen per split file, for plur's guard.
+  unless const_defined?(:SPLIT_IDS, false)
+    split_plan = ENV["PLUR_SPLIT"].to_s.empty? ? {} : JSON.parse(ENV["PLUR_SPLIT"])
+    SPLIT_IDS = split_plan.transform_values { {} }
+
+    unless split_plan.empty?
+      RSpec.configuration.filter_run_excluding scoped_id: ->(scoped_id, metadata) {
+        file = metadata[:rerun_file_path].delete_prefix("./")
+        count, indexes = split_plan[file]
+        next false unless count
+
+        SPLIT_IDS[file][scoped_id] = true
+        !indexes.include?(Zlib.crc32(scoped_id) % count)
+      }
+    end
+  end
+
   # A streaming JSON formatter for plur that outputs one JSON object per line
   # Based on TurboTests::JsonRowsFormatter but simplified for plur usage
   class JsonRowsFormatter
@@ -31,14 +52,13 @@ module Plur
     def initialize(output)
       @output = output
       @separator = ENV["PLUR_FORMATTER_SEPARATOR"] || "PLUR_JSON:"
-      @split_ids = install_split_filter(ENV["PLUR_SPLIT"])
     end
 
     # RSpec filters examples before start, so the split ids are complete here.
     def start(notification)
       summary = {count: notification.count, load_time: notification.load_time}
-      if @split_ids
-        summary[:split] = @split_ids.transform_values do |ids|
+      unless SPLIT_IDS.empty?
+        summary[:split] = SPLIT_IDS.transform_values do |ids|
           {count: ids.size, digest: Zlib.crc32(ids.keys.sort.join(",")).to_s(16)}
         end
       end
@@ -156,27 +176,6 @@ module Plur
     end
 
     private
-
-    # PLUR_SPLIT maps a spec file to [chunk count, this worker's chunk indexes],
-    # e.g. {"spec/slow_spec.rb": [3, [0, 2]]}. Every worker loads the whole file
-    # and hashes the same scoped ids, so each example runs in exactly one chunk.
-    # Keys match rerun_file_path, so shared examples split with the spec that
-    # includes them. Returns the ids seen per split file, for plur's guard.
-    def install_split_filter(json)
-      return if json.nil? || json.empty?
-
-      plan = JSON.parse(json)
-      seen = plan.transform_values { {} }
-      RSpec.configuration.filter_run_excluding scoped_id: ->(scoped_id, metadata) {
-        file = metadata[:rerun_file_path].delete_prefix("./")
-        count, indexes = plan[file]
-        next false unless count
-
-        seen[file][scoped_id] = true
-        !indexes.include?(Zlib.crc32(scoped_id) % count)
-      }
-      seen
-    end
 
     def example_to_json(example)
       metadata = example_metadata(example)
