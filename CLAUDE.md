@@ -187,4 +187,4 @@ Keep documentation focused on the **current state** of the project:
 
 ### Runtime Cache Versions Are Forward Only
 
-A newer plur must read runtime caches written by older plur. An older plur reading a newer cache is not supported: do not test for it, guard against it, or bump `SchemaVersion` because of it. Bump `SchemaVersion` only when a new plur would misread an old cache.
+A newer plur must read runtime caches written by older plur. An older plur reading a newer cache is not supported: do not test for it, guard against it, or bump `SchemaVersion` because of it. Bump `SchemaVersion` for significant or breaking changes to the JSON structure.
