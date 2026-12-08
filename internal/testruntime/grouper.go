@@ -134,8 +134,9 @@ func GroupSpecFilesByRuntime(specFiles []string, numWorkers int, runtimeData map
 
 	// Remove empty groups (when we have more workers than files)
 	nonEmptyGroups := make([]FileGroup, 0)
-	for _, group := range groups {
+	for i, group := range groups {
 		if len(group.Files) > 0 {
+			logger.Logger.Debug("planned", "worker", len(nonEmptyGroups), "files", len(group.Files), "seconds", groupRuntimes[i])
 			nonEmptyGroups = append(nonEmptyGroups, group)
 		}
 	}

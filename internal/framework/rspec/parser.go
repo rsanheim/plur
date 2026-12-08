@@ -124,6 +124,13 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 				filePath := strings.TrimPrefix(msg.ExampleGroup.FilePath, "./")
 				p.currentFile = filePath
 			}
+		case "group_finished":
+			if msg.ExampleGroup != nil && msg.ExampleGroup.RunTime > 0 {
+				notifications = append(notifications, types.FileRuntimeNotification{
+					FilePath: strings.TrimPrefix(msg.ExampleGroup.FilePath, "./"),
+					Duration: time.Duration(msg.ExampleGroup.RunTime * float64(time.Second)),
+				})
+			}
 		case "example_passed", "example_failed", "example_pending":
 			if msg.Example != nil {
 				notification := p.parseStreamExample(msg.Type, msg.Example)

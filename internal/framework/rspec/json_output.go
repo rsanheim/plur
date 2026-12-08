@@ -20,9 +20,10 @@ type StreamingMessage struct {
 
 // ExampleGroup matches the group format from the Ruby formatter
 type ExampleGroup struct {
-	Description string `json:"description"`
-	FilePath    string `json:"file_path"`
-	LineNumber  int    `json:"line_number"`
+	Description string  `json:"description"`
+	FilePath    string  `json:"file_path"`
+	LineNumber  int     `json:"line_number"`
+	RunTime     float64 `json:"run_time,omitempty"` // top-level groups only, on group_finished
 }
 
 // StreamExample matches the example format from the Ruby formatter

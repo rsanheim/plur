@@ -36,9 +36,12 @@ type CacheRun struct {
 }
 
 // FileEntry is the per-file record in the runtime cache. RuntimeSeconds is the
-// runtime from the most recent full run.
+// runtime from the most recent full run. SplitSeconds is kept only for files
+// --rspec-split has split: the example seconds in each of the SplitBuckets
+// hash buckets, used to balance the file's chunks.
 type FileEntry struct {
-	RuntimeSeconds float64 `json:"runtime_seconds"`
+	RuntimeSeconds float64   `json:"runtime_seconds"`
+	SplitSeconds   []float64 `json:"split_seconds,omitempty"`
 }
 
 // NewCache returns an empty runtime cache.

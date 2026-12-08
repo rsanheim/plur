@@ -11,6 +11,7 @@ const (
 	TestPending   TestEvent = "test_pending"
 	SuiteStarted  TestEvent = "suite_started"
 	SuiteFinished TestEvent = "suite_finished"
+	FileRuntime   TestEvent = "file_runtime"
 	RawOutput     TestEvent = "raw_output"
 	TestStdout    TestEvent = "test_stdout" // Test-written stdout split off a consumed line; streamed live
 )
@@ -92,3 +93,12 @@ type FormattedSummaryNotification struct {
 }
 
 func (n FormattedSummaryNotification) GetEvent() TestEvent { return RawOutput }
+
+// FileRuntimeNotification reports how long one top-level RSpec group took,
+// context hooks included. A file with several top-level groups reports each.
+type FileRuntimeNotification struct {
+	FilePath string // project-relative path (no "./" prefix)
+	Duration time.Duration
+}
+
+func (n FileRuntimeNotification) GetEvent() TestEvent { return FileRuntime }
