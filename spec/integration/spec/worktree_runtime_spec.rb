@@ -77,7 +77,7 @@ RSpec.describe "Runtime history across linked worktrees" do
     expect(cache_path(@worktree)).to eq(path)
     result = run_specs(@worktree, "--dry-run", "--debug")
     expect(result.err).to include("Using runtime-based grouped execution")
-    expect(run_specs(@worktree, "--rspec-split", "--dry-run").err).to include(%(PLUR_SPLIT='{"spec/timed_spec.rb":[2,))
+    expect(run_specs(@worktree, "--rspec-split", "--dry-run").err).to include(%(PLUR_SPLIT='{"spec/timed_spec.rb":[64,))
     run_specs(@worktree)
     expect(Dir.glob(File.join(plur_home, "runtime", "*.json"))).to eq([path])
   end
