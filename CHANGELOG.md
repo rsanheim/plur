@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* `--rspec-split` gives each worker the whole spec file and splits its examples inside RSpec by a hash of each example's id, so every example runs exactly once. `--tag`, exclusion filters, and examples added since the last run now behave as in an unsplit run, and splitting works in fresh checkouts, containers, and other worktrees. Plur fails a split run if workers load different examples or an example runs twice. The runtime cache now stores one runtime per file: per-example records and source stamps are gone, focused and tagged runs save nothing, and `plur doctor` no longer prints file and example counts.
+
 ## v0.82.3 - 2026-12-04
 
 * Fix Enter in Minitest watch mode so it runs all matching tests. [#227](https://github.com/rsanheim/plur/pull/227)
