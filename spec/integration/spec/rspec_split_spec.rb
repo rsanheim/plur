@@ -86,6 +86,71 @@ RSpec.describe "Plur --rspec-split (experimental)" do
     end
   end
 
+  it "runs only the tagged examples of a split file with --tag" do
+    tmp_root = ROOT_PATH.join("tmp")
+    FileUtils.mkdir_p(tmp_root)
+
+    Dir.mktmpdir("tag-split-", tmp_root.to_s) do |project|
+      FileUtils.mkdir_p(File.join(project, "spec"))
+      File.write(File.join(project, "spec", "slow_spec.rb"), <<~RUBY)
+        RSpec.describe "Slow" do
+          it("one", :slow) { sleep 0.1 }
+          it("two") { sleep 0.1 }
+          it("three") { sleep 0.1 }
+          it("four", :slow) { sleep 0.1 }
+          it("five") { sleep 0.1 }
+          it("six") { sleep 0.1 }
+        end
+      RUBY
+      File.write(File.join(project, "spec", "fast_spec.rb"), <<~RUBY)
+        RSpec.describe("Fast") { it("passes") { expect(1).to eq(1) } }
+      RUBY
+
+      Dir.chdir(project) do
+        run_plur("-n", "2")
+
+        result = run_plur("--rspec-split", "-n", "2", "--tag", "slow", "--color=never", "--debug")
+        aggregate_failures do
+          expect(result.err).to include("rspec-split applied")
+          expect(result.out).to include("2 examples, 0 failures")
+        end
+      end
+    end
+  end
+
+  it "runs an example that exists only in the split run's environment" do
+    tmp_root = ROOT_PATH.join("tmp")
+    FileUtils.mkdir_p(tmp_root)
+
+    Dir.mktmpdir("env-split-", tmp_root.to_s) do |project|
+      FileUtils.mkdir_p(File.join(project, "spec"))
+      File.write(File.join(project, "spec", "slow_spec.rb"), <<~RUBY)
+        RSpec.describe "Slow" do
+          it("one") { sleep 0.1 }
+          it("two") { sleep 0.1 }
+          it("three") { sleep 0.1 }
+          it("four") { sleep 0.1 }
+          it("five") { sleep 0.1 }
+          it("six") { sleep 0.1 }
+          it("extra") { expect(ENV["EXTRA"]).to eq("1") } if ENV["EXTRA"]
+        end
+      RUBY
+      File.write(File.join(project, "spec", "fast_spec.rb"), <<~RUBY)
+        RSpec.describe("Fast") { it("passes") { expect(1).to eq(1) } }
+      RUBY
+
+      Dir.chdir(project) do
+        expect(run_plur("-n", "2", "--color=never").out).to include("7 examples, 0 failures")
+
+        result = run_plur("--rspec-split", "-n", "2", "--color=never", "--debug", env: {"EXTRA" => "1"})
+        aggregate_failures do
+          expect(result.err).to include("rspec-split applied")
+          expect(result.out).to include("8 examples, 0 failures")
+        end
+      end
+    end
+  end
+
   it "passes through file-level targets in dry-run when cache lacks examples" do
     Dir.chdir(default_ruby_dir) do
       # Without a cache, splitting is impossible.
