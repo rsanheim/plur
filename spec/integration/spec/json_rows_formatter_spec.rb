@@ -167,7 +167,8 @@ RSpec.describe Plur::JsonRowsFormatter do
   describe "#example_group_finished" do
     it "reports file_path and run_time for top-level groups only" do
       top = double("group", description: "MyClass", file_path: "./spec/my_class_spec.rb", metadata: {line_number: 1})
-      nested = double("group", description: "nested", file_path: "./spec/my_class_spec.rb", metadata: {line_number: 2})
+      nested = double("group", description: "nested", file_path: "./spec/my_class_spec.rb",
+        metadata: {line_number: 2, parent_example_group: top.metadata})
 
       formatter.example_group_started(double("notification", group: top))
       formatter.example_group_started(double("notification", group: nested))

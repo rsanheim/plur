@@ -53,7 +53,6 @@ module Plur
     def initialize(output)
       @output = output
       @separator = ENV["PLUR_FORMATTER_SEPARATOR"] || "PLUR_JSON:"
-      @group_depth = 0
     end
 
     # RSpec filters examples before start, so the split ids are complete here.
@@ -68,8 +67,7 @@ module Plur
     end
 
     def example_group_started(notification)
-      @group_depth += 1
-      @group_started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) if @group_depth == 1
+      @group_started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) if top_level?(notification.group)
       output_row(
         type: :group_started,
         group: {
@@ -83,9 +81,8 @@ module Plur
     # A top-level group's run_time covers its examples plus the context hooks
     # and per-example overhead around them: what the file costs a worker.
     def example_group_finished(notification)
-      @group_depth -= 1
       group = {description: notification.group.description}
-      if @group_depth == 0
+      if top_level?(notification.group)
         group[:file_path] = notification.group.file_path
         group[:run_time] = Process.clock_gettime(Process::CLOCK_MONOTONIC) - @group_started_at
       end
@@ -211,6 +208,10 @@ module Plur
     def group_line_number(group)
       metadata = example_metadata(group)
       metadata[:line_number] || group.location.to_s.split(":").last.to_i
+    end
+
+    def top_level?(group)
+      !example_metadata(group)[:parent_example_group]
     end
 
     def example_metadata(example_or_group)
