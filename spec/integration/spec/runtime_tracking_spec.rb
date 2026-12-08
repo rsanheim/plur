@@ -16,7 +16,7 @@ RSpec.describe "Plur runtime tracking" do
 
           matches = Dir.glob(File.join(custom_plur_home, "runtime", "*.json"))
           expect(matches.size).to eq(1)
-          expect(matches.first).to match(%r{#{custom_plur_home}/runtime/[a-f0-9]{16}\.json$})
+          expect(matches.first).to match(%r{#{custom_plur_home}/runtime/[\w.-]+-fixtures-projects-default-ruby-[a-f0-9]{16}\.json$})
           expect(plur_home).not_to exist
         end
       end
@@ -29,7 +29,7 @@ RSpec.describe "Plur runtime tracking" do
         run_plur("-n", "2")
 
         data, runtime_file = runtime_cache_data
-        expect(data["meta"]["schema_version"]).to eq(5)
+        expect(data["meta"]["schema_version"]).to eq(6)
         expect(data["meta"]["plur_version"]).to be_a(String).and(satisfy { |v| !v.empty? })
         expect(data["run"]["cwd"]).to eq(default_ruby_dir.to_s)
         expect(Time.iso8601(data["run"]["last_run_at"]).utc.iso8601).to eq(data["run"]["last_run_at"])
@@ -42,7 +42,7 @@ RSpec.describe "Plur runtime tracking" do
         expect(entry.keys).to eq(["runtime_seconds"])
         expect(entry["runtime_seconds"]).to be > 0
 
-        expect(runtime_file).to match(%r{#{plur_home}/runtime/[a-f0-9]{16}\.json$})
+        expect(runtime_file).to match(%r{#{plur_home}/runtime/[\w.-]+-fixtures-projects-default-ruby-[a-f0-9]{16}\.json$})
       end
     end
 
@@ -67,7 +67,7 @@ RSpec.describe "Plur runtime tracking" do
         run_plur("-n", "2")
 
         data = JSON.parse(File.read(cache_path))
-        expect(data["meta"]["schema_version"]).to eq(5)
+        expect(data["meta"]["schema_version"]).to eq(6)
         expect(data["files"]).to include("spec/calculator_spec.rb")
       end
     end
@@ -128,7 +128,7 @@ RSpec.describe "Plur runtime tracking" do
 
         cache = {
           "meta" => {
-            "schema_version" => 5,
+            "schema_version" => 6,
             "plur_version" => "fixture"
           },
           "run" => {

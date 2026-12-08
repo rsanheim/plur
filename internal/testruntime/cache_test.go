@@ -96,7 +96,7 @@ func TestCache_LoadsRuntimesFromCachesWithExampleRecords(t *testing.T) {
 	path := filepath.Join(dir, "cache.json")
 
 	oldShape := `{
-	  "meta": {"schema_version": 5, "plur_version": "v0"},
+	  "meta": {"schema_version": 6, "plur_version": "v0"},
 	  "run": {"cwd": "/tmp/project", "last_run_at": "2026-05-22T01:02:03Z"},
 	  "files": {
 	    "spec/foo_spec.rb": {
@@ -138,7 +138,7 @@ func TestCache_SaveWritesCompactJSON(t *testing.T) {
 	data, err := os.ReadFile(path)
 	require.NoError(t, err)
 	assert.NotContains(t, string(data), "\n  \"", "runtime cache should avoid pretty-print indentation")
-	assert.Contains(t, string(data), `"meta":{"schema_version":5,"plur_version":"plur-test"}`)
+	assert.Contains(t, string(data), `"meta":{"schema_version":6,"plur_version":"plur-test"}`)
 	assert.Contains(t, string(data), `"run":{"cwd":"/tmp/project","last_run_at":"2026-05-22T01:02:03Z"}`)
 }
 
@@ -177,7 +177,7 @@ func TestCache_SaveIsAtomic(t *testing.T) {
 
 func TestCache_LoadDuplicateNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runtime.json")
-	require.NoError(t, os.WriteFile(path, []byte(`{"meta":{"plur_version":"duplicate-names","schema_version":0,"schema_version":5},"files":{}}`), 0644))
+	require.NoError(t, os.WriteFile(path, []byte(`{"meta":{"plur_version":"duplicate-names","schema_version":0,"schema_version":6},"files":{}}`), 0644))
 
 	cache := LoadCache(path)
 	assert.Equal(t, SchemaVersion, cache.Meta.SchemaVersion)
@@ -186,7 +186,7 @@ func TestCache_LoadDuplicateNames(t *testing.T) {
 
 func TestCache_InvalidUTF8(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "runtime.json")
-	require.NoError(t, os.WriteFile(path, []byte("{\"meta\":{\"schema_version\":5,\"plur_version\":\"v\xff\"},\"files\":{}}"), 0644))
+	require.NoError(t, os.WriteFile(path, []byte("{\"meta\":{\"schema_version\":6,\"plur_version\":\"v\xff\"},\"files\":{}}"), 0644))
 	assert.Equal(t, "v\ufffd", LoadCache(path).Meta.PlurVersion)
 
 	require.NoError(t, SaveCache(NewCache(), path, "v\xff", "/project", time.Now()))

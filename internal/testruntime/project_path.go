@@ -7,10 +7,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
 
+var unsafeNameChars = regexp.MustCompile(`[^A-Za-z0-9._]+`)
+
+// computeRuntimeFilePath names the cache after the project and a hash of its
+// identity, e.g. rubocop-5a1129c4bc21edab.json. The hash keeps same-named
+// projects apart; the name only makes the file recognizable.
 func computeRuntimeFilePath(runtimeDir string) (string, string, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -18,6 +24,7 @@ func computeRuntimeFilePath(runtimeDir string) (string, string, error) {
 	}
 	cwd = canonicalPath(cwd)
 	identity := "cwd\x00" + cwd
+	name := filepath.Base(cwd)
 
 	// Share across worktrees, keeping project subdirectories separate.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -31,13 +38,23 @@ func computeRuntimeFilePath(runtimeDir string) (string, string, error) {
 			root := canonicalPath(paths[1])
 			rel, err := filepath.Rel(root, cwd)
 			if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-				identity = "git\x00" + canonicalPath(paths[0]) + "\x00" + filepath.ToSlash(rel)
+				gitDir := canonicalPath(paths[0])
+				identity = "git\x00" + gitDir + "\x00" + filepath.ToSlash(rel)
+				// The main checkout's directory, so every worktree gets the same name.
+				name = filepath.Base(strings.TrimSuffix(gitDir, string(filepath.Separator)+".git"))
+				if rel != "." {
+					name += "-" + rel
+				}
 			}
 		}
 	}
 
+	name = strings.Trim(unsafeNameChars.ReplaceAllString(name, "-"), "-.")
+	if len(name) > 60 {
+		name = name[:60]
+	}
 	hash := sha256.Sum256([]byte(identity))
-	return filepath.Join(runtimeDir, hex.EncodeToString(hash[:8])+".json"), cwd, nil
+	return filepath.Join(runtimeDir, name+"-"+hex.EncodeToString(hash[:8])+".json"), cwd, nil
 }
 
 func canonicalPath(path string) string {
