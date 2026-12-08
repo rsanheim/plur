@@ -98,7 +98,7 @@ RSpec.describe "Runtime history across linked worktrees" do
     expect(Dir.glob(File.join(plur_home, "runtime", "*.json")).size).to eq(2)
   end
 
-  it "does not use or change another worktree's example selectors" do
+  it "does not change another worktree's example selectors" do
     run_specs(@checkout)
     path = cache_path(@checkout)
     original = JSON.parse(File.read(path))
@@ -107,8 +107,6 @@ RSpec.describe "Runtime history across linked worktrees" do
     source = File.stat(File.join(@worktree, "spec/timed_spec.rb"))
     entry["mtime_unix_nano"] = source.mtime.to_i * 1_000_000_000 + source.mtime.nsec
     File.write(path, JSON.generate(original))
-    result = run_specs(@worktree, "--rspec-split", "--dry-run", "--debug")
-    expect(result.err).not_to include("rspec-split applied")
     run_plur("-C", @worktree, "-n", "1", "spec/timed_spec.rb:2")
     expect(JSON.parse(File.read(path)).fetch("files")).to eq(original.fetch("files"))
   end

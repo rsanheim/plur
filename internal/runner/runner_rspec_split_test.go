@@ -3,12 +3,11 @@ package runner
 import (
 	"io"
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/rsanheim/plur/internal/config"
 	"github.com/rsanheim/plur/internal/framework"
-	"github.com/rsanheim/plur/internal/testruntime"
+	"github.com/rsanheim/plur/internal/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -27,168 +26,106 @@ func TestPerWorkerBudget_ZeroWorkers(t *testing.T) {
 	assert.Zero(t, perWorkerBudget(nil, []string{"a"}, 0))
 }
 
-func TestExpandRspecSplits_SplitsLongFile(t *testing.T) {
-	tempDir := t.TempDir()
-	specPath := filepath.Join(tempDir, "slow_spec.rb")
-	writeFile(t, specPath, "# slow spec\n")
+func TestSplitFiles_SplitsFilesOverBudgetIntoChunks(t *testing.T) {
+	cfg := &config.GlobalConfig{WorkerCount: 4, RuntimeDir: t.TempDir(), RspecSplit: true}
+	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
+	files := []string{"spec/slow_spec.rb", "spec/medium_spec.rb", "spec/fast_spec.rb", "spec/new_spec.rb"}
+	runner, err := NewRunner(cfg, files, rspecJob, nil)
+	require.NoError(t, err)
 
-	cfg := &config.GlobalConfig{
-		WorkerCount: 4,
-		RuntimeDir:  tempDir,
-		RspecSplit:  true,
+	// Budget = (14 + 5 + 0.5 + 1 default) / 4 = 5.125 s.
+	runtimes := map[string]float64{"spec/slow_spec.rb": 14.0, "spec/medium_spec.rb": 5.0, "spec/fast_spec.rb": 0.5}
+	targets, chunks := runner.splitFiles(runtimes)
+
+	assert.Equal(t, []string{
+		"spec/slow_spec.rb (chunk 0 of 3)",
+		"spec/slow_spec.rb (chunk 1 of 3)",
+		"spec/slow_spec.rb (chunk 2 of 3)",
+		"spec/medium_spec.rb",
+		"spec/fast_spec.rb",
+		"spec/new_spec.rb",
+	}, targets)
+	assert.Equal(t, splitChunk{file: "spec/slow_spec.rb", count: 3, index: 1}, chunks["spec/slow_spec.rb (chunk 1 of 3)"])
+	assert.InDelta(t, 14.0/3, runtimes["spec/slow_spec.rb (chunk 2 of 3)"], 0.001)
+}
+
+func TestSplitFiles_SplitsLoneFileAcrossEveryWorker(t *testing.T) {
+	cfg := &config.GlobalConfig{WorkerCount: 3, RuntimeDir: t.TempDir(), RspecSplit: true}
+	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
+	runner, err := NewRunner(cfg, []string{"spec/slow_spec.rb"}, rspecJob, nil)
+	require.NoError(t, err)
+
+	_, chunks := runner.splitFiles(map[string]float64{"spec/slow_spec.rb": 10.0})
+	assert.Len(t, chunks, 3)
+}
+
+func TestWorkerSplit(t *testing.T) {
+	chunks := map[string]splitChunk{
+		"slow (0)": {file: "spec/slow_spec.rb", count: 3, index: 0},
+		"slow (2)": {file: "spec/slow_spec.rb", count: 3, index: 2},
+		"big (1)":  {file: "spec/big_spec.rb", count: 2, index: 1},
 	}
-	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
-	runner, err := NewRunner(cfg, []string{specPath}, rspecJob, nil)
-	require.NoError(t, err)
 
-	// Seed the runtime cache with a long-running file and 4 example lines.
-	cache := runner.tracker.Cache()
-	mtime, size, ok := testruntime.SourceFreshness(specPath)
-	require.True(t, ok)
-	cache.MergeAggregateRun(specPath, mtime, size, 8.0, map[string]*testruntime.ExampleEntry{
-		"id1": {LineNumber: 5, RuntimeSeconds: 2.0},
-		"id2": {LineNumber: 10, RuntimeSeconds: 2.0},
-		"id3": {LineNumber: 15, RuntimeSeconds: 2.0},
-		"id4": {LineNumber: 20, RuntimeSeconds: 2.0},
-	})
+	files, plan := workerSplit([]string{"slow (2)", "spec/a_spec.rb", "big (1)", "slow (0)"}, chunks)
+	assert.Equal(t, []string{"spec/slow_spec.rb", "spec/a_spec.rb", "spec/big_spec.rb"}, files)
+	assert.JSONEq(t, `{"spec/slow_spec.rb": [3, [0, 2]], "spec/big_spec.rb": [2, [1]]}`, plan)
 
-	setExampleSource(t, cache, specPath)
-	fileRuntimes := map[string]float64{specPath: 8.0}
-	expandedFiles, expandedRuntimes := runner.expandRspecSplits(fileRuntimes)
+	files, plan = workerSplit([]string{"spec/a_spec.rb"}, chunks)
+	assert.Equal(t, []string{"spec/a_spec.rb"}, files)
+	assert.Empty(t, plan)
+}
 
-	assert.Len(t, expandedFiles, 4, "should split into 4 chunks for 4 workers")
-	for _, target := range expandedFiles {
-		assert.Contains(t, target, specPath+":", "every target should be file:line form")
-		assert.InDelta(t, 2.0, expandedRuntimes[target], 0.001, "per-chunk runtime = total/chunks")
+func TestCheckSplit(t *testing.T) {
+	ids := map[string]types.SplitIDs{"spec/slow_spec.rb": {Count: 6, Digest: "abc"}}
+	other := map[string]types.SplitIDs{"spec/slow_spec.rb": {Count: 7, Digest: "def"}}
+	test := func(id string) []types.TestCaseNotification {
+		return []types.TestCaseNotification{{TestID: id}}
 	}
+
+	require.NoError(t, checkSplit([]WorkerResult{
+		{SplitIDs: ids, Tests: test("./spec/slow_spec.rb[1:1]")},
+		{SplitIDs: ids, Tests: test("./spec/slow_spec.rb[1:2]")},
+		{SplitIDs: other, ErrorCount: 1},
+	}))
+
+	err := checkSplit([]WorkerResult{{SplitIDs: ids}, {SplitIDs: other}})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "workers loaded different examples from spec/slow_spec.rb: worker 0 loaded 6 (digest abc), worker 1 loaded 7 (digest def)")
+
+	err = checkSplit([]WorkerResult{
+		{SplitIDs: ids, Tests: test("./spec/slow_spec.rb[1:1]")},
+		{SplitIDs: ids, Tests: test("./spec/slow_spec.rb[1:1]")},
+	})
+	require.EqualError(t, err, "rspec-split: example ./spec/slow_spec.rb[1:1] ran more than once")
 }
 
-// TestExpandRspecSplits_UnevenRuntimesProduceUnevenChunks verifies the
-// per-target runtimes propagating into expandedRuntimes reflect bin-packed
-// weights, not the round-robin total/chunks split.
-func TestExpandRspecSplits_UnevenRuntimesProduceUnevenChunks(t *testing.T) {
-	tempDir := t.TempDir()
-	specPath := filepath.Join(tempDir, "slow_spec.rb")
-	writeFile(t, specPath, "# slow spec\n")
-
-	cfg := &config.GlobalConfig{WorkerCount: 4, RuntimeDir: tempDir, RspecSplit: true}
-	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
-	runner, err := NewRunner(cfg, []string{specPath}, rspecJob, nil)
-	require.NoError(t, err)
-
-	cache := runner.tracker.Cache()
-	mtime, size, ok := testruntime.SourceFreshness(specPath)
-	require.True(t, ok)
-	// One heavy example dominates; the rest are light. With bin-packing the
-	// heavy one ends up alone in its bin, and one bin's runtime is far above
-	// the rest.
-	cache.MergeAggregateRun(specPath, mtime, size, 7.0, map[string]*testruntime.ExampleEntry{
-		"heavy": {LineNumber: 5, RuntimeSeconds: 5.0},
-		"a":     {LineNumber: 10, RuntimeSeconds: 0.5},
-		"b":     {LineNumber: 15, RuntimeSeconds: 0.5},
-		"c":     {LineNumber: 20, RuntimeSeconds: 0.5},
-		"d":     {LineNumber: 25, RuntimeSeconds: 0.5},
-	})
-
-	setExampleSource(t, cache, specPath)
-	_, expandedRuntimes := runner.expandRspecSplits(map[string]float64{specPath: 7.0})
-
-	var maxRT, minRT float64
-	for _, rt := range expandedRuntimes {
-		if rt > maxRT {
-			maxRT = rt
-		}
-		if minRT == 0 || rt < minRT {
-			minRT = rt
-		}
-	}
-	// total/chunks would be 7.0/4 = 1.75 for every target. Bin-packing gives
-	// the heavy bin 5.0 — at least 2x the average.
-	assert.Greater(t, maxRT, 2*1.75, "heaviest target's runtime reflects bin-packing weight, not avg")
-}
-
-func TestExpandRspecSplits_PassesThroughFreshButShortFile(t *testing.T) {
-	tempDir := t.TempDir()
-	fastPath := filepath.Join(tempDir, "fast_spec.rb")
-	slowPath := filepath.Join(tempDir, "slow_spec.rb")
-	writeFile(t, fastPath, "# fast spec\n")
-	writeFile(t, slowPath, "# slow spec\n")
-
-	cfg := &config.GlobalConfig{WorkerCount: 4, RuntimeDir: tempDir, RspecSplit: true}
-	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
-	runner, err := NewRunner(cfg, []string{fastPath, slowPath}, rspecJob, nil)
-	require.NoError(t, err)
-
-	cache := runner.tracker.Cache()
-	fastMtime, fastSize, ok := testruntime.SourceFreshness(fastPath)
-	require.True(t, ok)
-	slowMtime, slowSize, ok := testruntime.SourceFreshness(slowPath)
-	require.True(t, ok)
-
-	cache.MergeAggregateRun(fastPath, fastMtime, fastSize, 0.5, map[string]*testruntime.ExampleEntry{
-		"id1": {LineNumber: 5, RuntimeSeconds: 0.25},
-		"id2": {LineNumber: 10, RuntimeSeconds: 0.25},
-	})
-	cache.MergeAggregateRun(slowPath, slowMtime, slowSize, 19.5, map[string]*testruntime.ExampleEntry{
-		"id3": {LineNumber: 1, RuntimeSeconds: 19.5},
-	})
-
-	setExampleSource(t, cache, fastPath, slowPath)
-	// Budget = (0.5 + 19.5) / 4 = 5.0 s. fast (0.5s) is way under; slow has
-	// only one example line so cannot be split.
-	expanded, expandedRuntimes := runner.expandRspecSplits(map[string]float64{
-		fastPath: 0.5,
-		slowPath: 19.5,
-	})
-	assert.ElementsMatch(t, []string{fastPath, slowPath}, expanded, "neither file should be split")
-	assert.Equal(t, 0.5, expandedRuntimes[fastPath])
-	assert.Equal(t, 19.5, expandedRuntimes[slowPath])
-}
-
-func TestExpandRspecSplits_PassesThroughStaleCache(t *testing.T) {
-	tempDir := t.TempDir()
-	specPath := filepath.Join(tempDir, "slow_spec.rb")
-	writeFile(t, specPath, "# original\n")
-
-	cfg := &config.GlobalConfig{WorkerCount: 4, RuntimeDir: tempDir, RspecSplit: true}
-	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
-	runner, err := NewRunner(cfg, []string{specPath}, rspecJob, nil)
-	require.NoError(t, err)
-
-	cache := runner.tracker.Cache()
-	// Seed cache with a different mtime/size than what's on disk.
-	cache.MergeAggregateRun(specPath, 1, 999999, 8.0, map[string]*testruntime.ExampleEntry{
-		"id1": {LineNumber: 5, RuntimeSeconds: 4.0},
-		"id2": {LineNumber: 10, RuntimeSeconds: 4.0},
-	})
-
-	setExampleSource(t, cache, specPath)
-	expanded, expandedRuntimes := runner.expandRspecSplits(map[string]float64{specPath: 8.0})
-	assert.Equal(t, []string{specPath}, expanded, "stale cache must fall back to file-level")
-	assert.Equal(t, 8.0, expandedRuntimes[specPath])
-}
-
-func TestShouldExpandSplits(t *testing.T) {
+func TestShouldSplit(t *testing.T) {
 	tempDir := t.TempDir()
 	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
 	minitestJob := resolveJob(t, framework.Job{Name: "minitest", FrameworkName: "minitest"})
+	splitCfg := &config.GlobalConfig{WorkerCount: 4, RspecSplit: true, RuntimeDir: tempDir}
 
 	cases := []struct {
-		name string
-		cfg  *config.GlobalConfig
-		j    framework.Job
-		want bool
+		name      string
+		cfg       *config.GlobalConfig
+		j         framework.Job
+		extraArgs []string
+		want      bool
 	}{
-		{"flag off", &config.GlobalConfig{WorkerCount: 4, RuntimeDir: tempDir}, rspecJob, false},
-		{"single worker", &config.GlobalConfig{WorkerCount: 1, RspecSplit: true, RuntimeDir: tempDir}, rspecJob, false},
-		{"non-rspec job", &config.GlobalConfig{WorkerCount: 4, RspecSplit: true, RuntimeDir: tempDir}, minitestJob, false},
-		{"all conditions met", &config.GlobalConfig{WorkerCount: 4, RspecSplit: true, RuntimeDir: tempDir}, rspecJob, true},
+		{"flag off", &config.GlobalConfig{WorkerCount: 4, RuntimeDir: tempDir}, rspecJob, nil, false},
+		{"single worker", &config.GlobalConfig{WorkerCount: 1, RspecSplit: true, RuntimeDir: tempDir}, rspecJob, nil, false},
+		{"non-rspec job", splitCfg, minitestJob, nil, false},
+		{"example filter", splitCfg, rspecJob, []string{"-e", "adds"}, false},
+		{"long example filter", splitCfg, rspecJob, []string{"--example=adds"}, false},
+		{"example regex filter", splitCfg, rspecJob, []string{"-E", "add.*"}, false},
+		{"tag filter", splitCfg, rspecJob, []string{"--tag", "slow"}, true},
+		{"all conditions met", splitCfg, rspecJob, nil, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			runner, err := NewRunner(tc.cfg, nil, tc.j, nil)
+			runner, err := NewRunner(tc.cfg, nil, tc.j, tc.extraArgs)
 			require.NoError(t, err)
-			assert.Equal(t, tc.want, runner.shouldExpandSplits())
+			assert.Equal(t, tc.want, runner.shouldSplit())
 		})
 	}
 }
@@ -221,11 +158,6 @@ func TestPrintSummary_LeavesFrameworkLabelAloneWithoutSplit(t *testing.T) {
 	assert.Equal(t, "Running 2 specs [rspec] in parallel using 8 workers\n", output)
 }
 
-func writeFile(t *testing.T, path, body string) {
-	t.Helper()
-	require.NoError(t, os.WriteFile(path, []byte(body), 0644))
-}
-
 func captureStderr(t *testing.T, fn func()) string {
 	t.Helper()
 
@@ -245,17 +177,4 @@ func captureStderr(t *testing.T, fn func()) string {
 	output, err := io.ReadAll(reader)
 	require.NoError(t, err)
 	return string(output)
-}
-
-func setExampleSource(t *testing.T, cache *testruntime.Cache, paths ...string) {
-	t.Helper()
-	cwd, err := os.Getwd()
-	require.NoError(t, err)
-	cwd, err = filepath.EvalSymlinks(cwd)
-	require.NoError(t, err)
-	for _, path := range paths {
-		entry := cache.Files[path]
-		entry.SourceCwd = cwd
-		cache.Files[path] = entry
-	}
 }

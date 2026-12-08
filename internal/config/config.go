@@ -21,7 +21,7 @@ type GlobalConfig struct {
 	RuntimeDir  string
 	FirstIs1    bool // Start TEST_ENV_NUMBER at 1 instead of empty string
 	RspecTrace  bool // Prefix stdout/stderr with source file path (RSpec only)
-	RspecSplit  bool // EXPERIMENTAL: split long RSpec files into focused file:line targets
+	RspecSplit  bool // EXPERIMENTAL: split long RSpec files across workers
 
 	// Configuration source tracking
 	LoadedConfigs []string // List of config files that actually exist and were loaded

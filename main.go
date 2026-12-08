@@ -31,7 +31,7 @@ type SpecCmd struct {
 	ExcludePatterns []string `help:"Exclude test files matching glob (repeatable)" name:"exclude-pattern"`
 	Auto            bool     `help:"Automatically run bundle install before tests" default:"false"`
 	RspecTrace      bool     `help:"Prefix stdout/stderr with source file path (RSpec only)" default:"false" name:"rspec-trace"`
-	RspecSplit      bool     `help:"EXPERIMENTAL: split long-running RSpec files into focused file:line runs" name:"rspec-split" env:"PLUR_RSPEC_SPLIT" default:"false"`
+	RspecSplit      bool     `help:"EXPERIMENTAL: split long-running RSpec files across workers" name:"rspec-split" env:"PLUR_RSPEC_SPLIT" default:"false"`
 }
 
 type WorkerCount int

@@ -115,6 +115,7 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 					Event:     types.SuiteStarted,
 					TestCount: msg.Summary.Count,
 					LoadTime:  time.Duration(msg.Summary.LoadTime * float64(time.Second)),
+					SplitIDs:  msg.Summary.Split,
 				})
 			}
 		case "group_started":

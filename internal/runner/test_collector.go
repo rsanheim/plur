@@ -14,6 +14,7 @@ type TestCollector struct {
 	pending           []types.TestCaseNotification
 	loadTime          time.Duration // from suite_started, else suite_finished
 	startedTestCount  int           // from suite_started; 0 when the framework doesn't report it
+	splitIDs          map[string]types.SplitIDs
 	suiteFinished     bool
 	suiteCounts       types.SuiteNotification // counts from suite_finished; authoritative once suiteFinished
 	rawOutput         strings.Builder
@@ -54,6 +55,7 @@ func (collector *TestCollector) AddNotification(n types.TestNotification) {
 		if suite, ok := n.(types.SuiteNotification); ok {
 			collector.loadTime = suite.LoadTime
 			collector.startedTestCount = suite.TestCount
+			collector.splitIDs = suite.SplitIDs
 		}
 	case types.SuiteFinished:
 		if suite, ok := n.(types.SuiteNotification); ok {
@@ -89,6 +91,7 @@ func (collector *TestCollector) BuildResult() WorkerResult {
 		ErrorCount:        0,
 		PendingCount:      len(collector.pending),
 		Tests:             collector.tests,
+		SplitIDs:          collector.splitIDs,
 		FormattedFailures: collector.formattedFailures,
 		FormattedPending:  collector.formattedPending,
 		FormattedSummary:  collector.formattedSummary,
