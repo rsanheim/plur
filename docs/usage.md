@@ -247,7 +247,7 @@ Suites with only a few large test files may benefit less.
 
 ## Runtime Tracking
 
-Plur saves test timings in `$PLUR_HOME/runtime/<project-hash>.json`. Run `plur doctor` to see the cache path.
+Plur saves test timings in `$PLUR_HOME/runtime/<project>-<hash>.json`, for example `rubocop-5a1129c4bc21edab.json`. Run `plur doctor` to see the cache path.
 
 - Git worktrees share timings for the same repo. Without Git, the working directory is used.
 - Plur stores one runtime per spec file.
