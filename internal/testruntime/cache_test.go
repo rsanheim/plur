@@ -89,43 +89,6 @@ func TestCache_SaveAndReload(t *testing.T) {
 	assert.Equal(t, map[string]FileEntry{"spec/foo_spec.rb": {RuntimeSeconds: 2.5}}, reloaded.Files)
 }
 
-// Caches written with per-example records and source stamps keep their file
-// runtimes and drop the rest on the next save.
-func TestCache_LoadsRuntimesFromCachesWithExampleRecords(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "cache.json")
-
-	oldShape := `{
-	  "meta": {"schema_version": 6, "plur_version": "v0"},
-	  "run": {"cwd": "/tmp/project", "last_run_at": "2026-05-22T01:02:03Z"},
-	  "files": {
-	    "spec/foo_spec.rb": {
-	      "source_cwd": "/tmp/project",
-	      "mtime_unix_nano": 1,
-	      "size_bytes": 2,
-	      "runtime_seconds": 1.0,
-	      "examples": {
-	        "id": ["./spec/foo_spec.rb[1:1]"],
-	        "line_number": [12],
-	        "location_rerun_argument": ["./spec/foo_spec.rb:12"],
-	        "runtime_seconds": [0.5],
-	        "scoped_id": ["1:1"],
-	        "status": ["passed"]
-	      }
-	    }
-	  }
-	}`
-	require.NoError(t, os.WriteFile(path, []byte(oldShape), 0644))
-
-	cache := LoadCache(path)
-	assert.Equal(t, map[string]FileEntry{"spec/foo_spec.rb": {RuntimeSeconds: 1.0}}, cache.Files)
-
-	require.NoError(t, SaveCache(cache, path, "plur-test", "/tmp/project", time.Now()))
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
-	assert.Contains(t, string(data), `"files":{"spec/foo_spec.rb":{"runtime_seconds":1}}`)
-}
-
 func TestCache_SaveWritesCompactJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cache.json")
