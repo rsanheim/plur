@@ -252,8 +252,8 @@ Plur saves test timings in `$PLUR_HOME/runtime/<project-hash>.json`. Run `plur d
 - Git worktrees share timings for the same repo. Without Git, the working directory is used.
 - Plur stores one runtime per spec file.
 - Complete runs with examples save timings, including runs with failures.
-- Focused (`file:line`), `--tag`, and passthrough-argument runs save nothing.
-- We skip saving for plur errors/aborted runs and rspec fail-fast runs.
+- Focused (`file:line`), `--tag`, and passthrough-argument runs (including `-- --fail-fast`) save nothing.
+- Plur skips saving when it errors or the run is aborted. A worker that stops early, such as from `--fail-fast` in `.rspec`, records no timings.
 
 ### `--rspec-split` (EXPERIMENTAL)
 
@@ -270,13 +270,10 @@ How it works:
 - Splitting requires `--rspec-split`, an RSpec job, and more than one worker.
 - A file is split only if its recorded runtime exceeds the per-worker budget (`total_runtime / worker_count`). It is split into
   `min(workers, ceil(runtime / budget))` chunks, and plur balances those chunks across workers like files.
-- Each worker that holds a chunk loads the whole file. Plur passes the plan in the `PLUR_SPLIT` environment variable, for example
-  `{"spec/slow_spec.rb":[3,[0,2]]}` (chunks 0 and 2 of 3). Plur's RSpec formatter adds an exclusion filter that keeps an example only
-  when a hash of its RSpec id (`1:2:3`) falls in one of the worker's chunks, so chunks hold roughly equal numbers of examples. Every
-  example runs in exactly one chunk, whatever has changed in the file since its runtime was recorded.
+- Each worker gets the whole file plus its chunk numbers in `PLUR_SPLIT` (`plur --dry-run` shows them), and keeps the examples
+  whose RSpec id hashes into its chunks, so chunks hold roughly equal numbers of examples and every example runs in exactly one chunk.
 - Shared examples split with the spec file that includes them.
 - `--tag` and your own exclusion filters still apply to split files.
-- `plur --dry-run` shows each worker's `PLUR_SPLIT` plan.
 - Plur fails the run if workers load a different set of examples from a split file, or if any example runs more than once.
 
 Known pitfalls:
@@ -291,8 +288,7 @@ Examples generated in a simple loop and plain `it_behaves_like` shared examples 
 - A top-level example group in a support file that every worker loads runs in each of those workers, and the run fails with
   "ran more than once". So does replacing RSpec's exclusion filters (`config.exclusion_filter = ...`).
 - Plur skips splitting when passthrough args include `-e`, `-E`, or `--example`. `file:line` and `file[id]` targets are never split.
-- Splitting is driven by file runtimes: a cold run (no runtime cache entries yet) falls back to file-level grouping. The next full run
-  records them.
+- Splitting is driven by file runtimes: a cold run (no runtime cache entries yet) falls back to file-level grouping.
 
 Splitting is experimental, and its behavior may change between releases.
 
