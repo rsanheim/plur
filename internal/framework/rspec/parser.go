@@ -164,8 +164,8 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 }
 
 // parseStreamExample converts a StreamExample to a TestCaseNotification.
-// Prefers RSpec's canonical example.id as TestID when available so the runtime
-// tracker can key per-example data by a stable identifier.
+// Prefers RSpec's canonical example.id as TestID when available; the
+// --rspec-split guard uses it to detect examples that ran more than once.
 func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) types.TestNotification {
 	testID := ex.ID
 	if testID == "" {

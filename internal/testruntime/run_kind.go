@@ -2,45 +2,16 @@ package testruntime
 
 import "strings"
 
-// RunKind describes the selection a Plur invocation made. Only aggregate runs
-// save runtime data.
-type RunKind int
-
-const (
-	// RunKindAggregate is a default/full-file run. It may rewrite file-level
-	// aggregates.
-	RunKindAggregate RunKind = iota
-	// RunKindPartial is any non-aggregate run: focused (file:line), tag
-	// filtered, fail-fast, or custom-arg. It saves nothing.
-	RunKindPartial
-)
-
-// IsAggregateEligible reports whether a run of the given kind may update
-// file-level aggregates.
-func (k RunKind) IsAggregateEligible() bool {
-	return k == RunKindAggregate
-}
-
-// ClassifyRunKind determines whether the current invocation should be treated
-// as aggregate-eligible (full default run) or partial. Partial classification
-// is intentionally inclusive: tags, focused targets, and any passthrough args
-// prevent a non-default run from overwriting full-file aggregates.
+// IsFullRun reports whether an invocation runs whole files with no tags or
+// passthrough args. Only full runs save runtime data, so focused, tagged, and
+// custom-arg runs never overwrite file runtimes.
 //
 // Inputs:
 //   - patterns:        positional Patterns from the CLI
 //   - tags:            --tag values
 //   - passthroughArgs: anything after `--`
-func ClassifyRunKind(patterns, tags, passthroughArgs []string) RunKind {
-	if len(tags) > 0 {
-		return RunKindPartial
-	}
-	if hasFileLinePattern(patterns) {
-		return RunKindPartial
-	}
-	if len(passthroughArgs) > 0 {
-		return RunKindPartial
-	}
-	return RunKindAggregate
+func IsFullRun(patterns, tags, passthroughArgs []string) bool {
+	return len(tags) == 0 && !hasFileLinePattern(patterns) && len(passthroughArgs) == 0
 }
 
 // hasFileLinePattern reports whether any positional pattern looks like a

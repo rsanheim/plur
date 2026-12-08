@@ -85,8 +85,8 @@ func (r *SpecCmd) Run(parent *PlurCLI) error {
 	summary := runner.BuildTestSummary(results, wallTime)
 
 	// Save runtime data from full runs unless a worker terminated abnormally.
-	runKind := testruntime.ClassifyRunKind(patterns, r.Tags, parent.passthroughArgs)
-	if summary.ExitCode != runner.WorkerErrorExitCode && summary.TotalExamples > 0 && runKind.IsAggregateEligible() {
+	fullRun := testruntime.IsFullRun(patterns, r.Tags, parent.passthroughArgs)
+	if summary.ExitCode != runner.WorkerErrorExitCode && summary.TotalExamples > 0 && fullRun {
 		if err := run.Tracker().SaveToFile(); err != nil {
 			fmt.Fprintf(os.Stderr, "Warning: Failed to save runtime data: %v\n", err)
 		} else {

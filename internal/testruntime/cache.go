@@ -11,7 +11,7 @@ import (
 
 // SchemaVersion is the on-disk schema version Plur reads and writes.
 // Older caches with an unsupported schema_version are ignored and replaced on
-// the next aggregate-eligible run.
+// the next full run.
 const SchemaVersion = 5
 
 // Cache is the persisted runtime cache. The schema shape and lifecycle rules
@@ -36,7 +36,7 @@ type CacheRun struct {
 }
 
 // FileEntry is the per-file record in the runtime cache. RuntimeSeconds is the
-// aggregate runtime from the most recent aggregate-eligible full run.
+// runtime from the most recent full run.
 type FileEntry struct {
 	RuntimeSeconds float64 `json:"runtime_seconds"`
 }
