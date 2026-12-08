@@ -155,11 +155,24 @@ RSpec.describe "Plur --rspec-split (experimental)" do
     end
   end
 
-  it "does not split without recorded runtimes" do
+  it "does not split without recorded runtimes when every worker has files" do
     Dir.chdir(default_ruby_dir) do
       result = run_plur("--rspec-split", "--dry-run", "-n", "4")
       expect(result.err).to include("[dry-run] Worker 0:")
       expect(result.err).not_to include("PLUR_SPLIT")
+    end
+  end
+
+  it "splits one file across idle workers without a recorded runtime" do
+    Dir.chdir(default_ruby_dir) do
+      dry_run = run_plur("--rspec-split", "--dry-run", "-n", "4", "spec/calculator_spec.rb")
+      worker_lines = dry_run.err.lines.grep(/\[dry-run\] Worker/)
+      expect(worker_lines.size).to eq(4)
+      expect(worker_lines).to all(include("PLUR_SPLIT=", "spec/calculator_spec.rb"))
+
+      plain = run_plur("-n", "1", "--color=never", "spec/calculator_spec.rb")
+      split = run_plur("--rspec-split", "-n", "4", "--color=never", "spec/calculator_spec.rb")
+      expect(split.out[/\d+ examples, 0 failures/]).to eq(plain.out[/\d+ examples, 0 failures/])
     end
   end
 

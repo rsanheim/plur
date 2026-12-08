@@ -191,7 +191,10 @@ func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[stri
 
 	for _, file := range r.files {
 		runtime, ok := fileRuntimes[file]
-		if !ok || runtime <= budget {
+		if !ok {
+			runtime = 1.0 // the grouper's default, so idle workers share files with no recorded runtime
+		}
+		if runtime <= budget {
 			files = append(files, file)
 			continue
 		}
