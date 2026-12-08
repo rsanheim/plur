@@ -53,12 +53,13 @@ func (rt *RuntimeTracker) AddRuntime(filePath string, runtime float64) {
 	rt.fileRuntimes[filePath] += runtime
 }
 
-// AddTestNotification records timings under the rerunnable owning spec.
+// AddTestNotification adds a test's duration to its file's runtime, for
+// frameworks that don't report whole-file runtimes.
 func (rt *RuntimeTracker) AddTestNotification(notification types.TestCaseNotification) {
 	if notification.FilePath == "" || notification.Duration <= 0 {
 		return
 	}
-	rt.AddRuntime(owningFile(notification), notification.Duration.Seconds())
+	rt.AddRuntime(notification.FilePath, notification.Duration.Seconds())
 }
 
 // Shared examples belong to their rerunnable spec, not the support file.

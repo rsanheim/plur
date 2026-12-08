@@ -92,9 +92,7 @@ func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
 		}
 		for _, test := range result.Tests {
 			r.tracker.AddSplitSeconds(test)
-		}
-		if result.FileSeconds == nil {
-			for _, test := range result.Tests {
+			if result.FileSeconds == nil {
 				r.tracker.AddTestNotification(test)
 			}
 		}
@@ -178,14 +176,14 @@ type splitChunk struct {
 }
 
 // splitFiles replaces each file whose recorded runtime exceeds the per-worker
-// budget with min(workers, ceil(runtime / budget)) chunk targets, and records
-// each chunk's share of the runtime in fileRuntimes so the grouper balances
-// chunks like files.
+// budget with min(workers, ceil(runtime / budget), occupied buckets) chunk
+// targets, and records each chunk's share of the runtime in fileRuntimes so
+// the grouper balances chunks like files. A file that would get fewer than two
+// chunks is not split.
 //
-// A split file's examples fall into testruntime.SplitBuckets hash buckets.
-// Chunks are built by giving each bucket, heaviest first, to the lightest
-// chunk, using the bucket seconds of the file's last run. Without recorded
-// bucket seconds every bucket weighs the same.
+// Chunks are built from the file's testruntime.SplitBuckets hash buckets: each
+// bucket, heaviest first, goes to the lightest chunk. Bucket weights come from
+// the file's recorded bucket seconds; without them every bucket weighs the same.
 func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[string]splitChunk) {
 	budget := perWorkerBudget(fileRuntimes, r.files, r.config.WorkerCount)
 	files := make([]string, 0, len(r.files))
@@ -218,12 +216,7 @@ func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[stri
 		chunkBuckets := make([][]int, count)
 		chunkWeights := make([]float64, count)
 		for _, b := range buckets {
-			lightest := 0
-			for c := range chunkWeights {
-				if chunkWeights[c] < chunkWeights[lightest] {
-					lightest = c
-				}
-			}
+			lightest := slices.Index(chunkWeights, slices.Min(chunkWeights))
 			chunkBuckets[lightest] = append(chunkBuckets[lightest], b)
 			chunkWeights[lightest] += weights[b]
 		}
