@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Runtime cache files are named after their project, for example `~/.plur/runtime/rubocop-5a1129c4bc21edab.json`. Plur starts a new cache under the new name on the next full run; cache files named only by a hash are no longer read and can be deleted.
 * `--rspec-split` gives each worker the whole spec file and splits its examples by a hash of each example's id, so every example runs exactly once. `--tag`, exclusion filters, and new examples behave as in an unsplit run, and splitting no longer depends on file mtimes, sizes, or which worktree recorded the timings. Plur fails a split run if workers load different examples or an example runs twice. Split chunks are balanced by time from the file's last split run, and a file with no recorded runtime is split across workers that would otherwise sit idle. The runtime cache stores one runtime per file, plus per-bucket seconds (`split_seconds`) for split files; focused and tagged runs save nothing, and `plur doctor` no longer prints file and example counts.
 
 ## v0.82.3 - 2026-12-04

@@ -12,7 +12,7 @@ import (
 // SchemaVersion is the on-disk schema version Plur reads and writes.
 // Older caches with an unsupported schema_version are ignored and replaced on
 // the next full run.
-const SchemaVersion = 5
+const SchemaVersion = 6
 
 // Cache is the persisted runtime cache. The schema shape and lifecycle rules
 // are covered by the cache tests in this package.
