@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* `--rspec-split` balances split chunks by time: the runtime cache keeps per-bucket example seconds (`split_seconds`) for split files, and `PLUR_SPLIT` lists each worker's hash buckets out of 64. RSpec file runtimes now cover each top-level example group, including `before(:all)`/`after(:all)` hooks, instead of summing example times.
+* `--rspec-split` balances split chunks by time: the runtime cache keeps per-bucket example seconds (`split_seconds`) for split files, and `PLUR_SPLIT` lists each worker's hash buckets out of 64. A file with no recorded runtime is split across workers that would otherwise sit idle.
 * `--rspec-split` gives each worker the whole spec file and splits its examples by a hash of each example's id, so every example runs exactly once. `--tag`, exclusion filters, and new examples behave as in an unsplit run, and splitting no longer depends on file mtimes, sizes, or which worktree recorded the timings. Plur fails a split run if workers load different examples or an example runs twice. The runtime cache stores one runtime per file, focused and tagged runs save nothing, and `plur doctor` no longer prints file and example counts.
 
 ## v0.82.3 - 2026-12-04

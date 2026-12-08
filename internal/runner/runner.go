@@ -84,16 +84,10 @@ func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
 		}
 	}
 	for _, result := range results {
-		if result.AbnormalExit || result.Incomplete {
-			continue
-		}
-		for file, seconds := range result.FileSeconds {
-			r.tracker.AddRuntime(file, seconds)
-		}
-		for _, test := range result.Tests {
-			r.tracker.AddSplitSeconds(test)
-			if result.FileSeconds == nil {
+		if !result.AbnormalExit && !result.Incomplete {
+			for _, test := range result.Tests {
 				r.tracker.AddTestNotification(test)
+				r.tracker.AddSplitSeconds(test)
 			}
 		}
 	}

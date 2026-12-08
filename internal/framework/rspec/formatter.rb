@@ -67,7 +67,6 @@ module Plur
     end
 
     def example_group_started(notification)
-      @group_started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC) if top_level?(notification.group)
       output_row(
         type: :group_started,
         group: {
@@ -78,15 +77,13 @@ module Plur
       )
     end
 
-    # A top-level group's run_time covers its examples plus the context hooks
-    # and per-example overhead around them: what the file costs a worker.
     def example_group_finished(notification)
-      group = {description: notification.group.description}
-      if top_level?(notification.group)
-        group[:file_path] = notification.group.file_path
-        group[:run_time] = Process.clock_gettime(Process::CLOCK_MONOTONIC) - @group_started_at
-      end
-      output_row(type: :group_finished, group: group)
+      output_row(
+        type: :group_finished,
+        group: {
+          description: notification.group.description
+        }
+      )
     end
 
     def example_passed(notification)
@@ -208,10 +205,6 @@ module Plur
     def group_line_number(group)
       metadata = example_metadata(group)
       metadata[:line_number] || group.location.to_s.split(":").last.to_i
-    end
-
-    def top_level?(group)
-      !example_metadata(group)[:parent_example_group]
     end
 
     def example_metadata(example_or_group)

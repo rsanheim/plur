@@ -152,6 +152,25 @@ func TestOwningFile(t *testing.T) {
 	}
 }
 
+func TestAddTestNotification_AttributesSharedExampleToOwner(t *testing.T) {
+	tempDir := t.TempDir()
+	rt, err := NewRuntimeTracker(tempDir)
+	require.NoError(t, err)
+
+	rt.AddTestNotification(types.TestCaseNotification{
+		TestID:                "./spec/models/user_spec.rb[1:5:1]",
+		FilePath:              "spec/support/shared_examples/user_role.rb",
+		LineNumber:            8,
+		LocationRerunArgument: "./spec/models/user_spec.rb:42",
+		Duration:              500 * time.Millisecond,
+	})
+
+	pending := rt.fileRuntimes
+	assert.Equal(t, 0.5, pending["spec/models/user_spec.rb"])
+	_, supportFilePresent := pending["spec/support/shared_examples/user_role.rb"]
+	assert.False(t, supportFilePresent, "shared support file must not accumulate phantom runtime")
+}
+
 // Ruby's plur formatter keeps an example when Zlib.crc32(scoped_id) % 64 is
 // in its worker's buckets; these values come from Ruby.
 func TestSplitBucketMatchesRubyZlibCrc32(t *testing.T) {

@@ -164,24 +164,6 @@ RSpec.describe Plur::JsonRowsFormatter do
     end
   end
 
-  describe "#example_group_finished" do
-    it "reports file_path and run_time for top-level groups only" do
-      top = double("group", description: "MyClass", file_path: "./spec/my_class_spec.rb", metadata: {line_number: 1})
-      nested = double("group", description: "nested", file_path: "./spec/my_class_spec.rb",
-        metadata: {line_number: 2, parent_example_group: top.metadata})
-
-      formatter.example_group_started(double("notification", group: top))
-      formatter.example_group_started(double("notification", group: nested))
-      formatter.example_group_finished(double("notification", group: nested))
-      formatter.example_group_finished(double("notification", group: top))
-
-      nested_finished, top_finished = json_messages.select { |m| m["type"] == "group_finished" }.map { |m| m["group"] }
-      expect(nested_finished).to eq({"description" => "nested"})
-      expect(top_finished).to include("description" => "MyClass", "file_path" => "./spec/my_class_spec.rb")
-      expect(top_finished["run_time"]).to be_a(Float).and(be > 0)
-    end
-  end
-
   describe "#seed" do
     it "outputs a seed message" do
       notification = double("notification", seed: 12345)
