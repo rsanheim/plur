@@ -2,8 +2,8 @@ package testruntime
 
 import "strings"
 
-// RunKind describes the selection a Plur invocation made. The cache uses this
-// to decide whether to update file-level aggregates.
+// RunKind describes the selection a Plur invocation made. Only aggregate runs
+// save runtime data.
 type RunKind int
 
 const (
@@ -11,8 +11,7 @@ const (
 	// aggregates.
 	RunKindAggregate RunKind = iota
 	// RunKindPartial is any non-aggregate run: focused (file:line), tag
-	// filtered, fail-fast, or custom-arg. It may merge per-example
-	// observations but must not touch file-level aggregates.
+	// filtered, fail-fast, or custom-arg. It saves nothing.
 	RunKindPartial
 )
 

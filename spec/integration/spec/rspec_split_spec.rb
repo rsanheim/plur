@@ -31,10 +31,9 @@ RSpec.describe "Plur --rspec-split (experimental)" do
         warm_run = run_plur("-n", "1", "--color=never")
         expect(warm_run.out).to include("4 examples, 0 failures")
         cache, runtime_file = runtime_cache_data
-        expect(cache.fetch("files").fetch("spec/interrupted_spec.rb").fetch("examples").fetch("id").size).to eq(4)
+        expect(cache.fetch("files").fetch("spec/interrupted_spec.rb").fetch("runtime_seconds")).to be > 0
         original_cache = File.binread(runtime_file)
 
-        # Change only the environment: source freshness must still match.
         interrupted_run = run_plur_allowing_errors("-n", "1", "--color=never",
           env: {"PLUR_TEST_EXIT_EARLY" => "1"})
         expect(interrupted_run.exit_status).to eq(70)
@@ -71,7 +70,6 @@ RSpec.describe "Plur --rspec-split (experimental)" do
         warm_run = run_plur("-n", "1", "--color=never")
         expect(warm_run.out).to include("4 examples, 0 failures")
 
-        # Change only the environment: source freshness must still match.
         failed_run = run_plur_allowing_errors("-n", "1", "--color=never",
           env: {"PLUR_TEST_FAIL" => "1"})
         expect(failed_run.exit_status).to eq(1)

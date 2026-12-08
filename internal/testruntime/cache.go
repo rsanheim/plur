@@ -6,8 +6,6 @@ import (
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
-	"runtime"
-	"slices"
 	"time"
 )
 
@@ -38,22 +36,9 @@ type CacheRun struct {
 }
 
 // FileEntry is the per-file record in the runtime cache. RuntimeSeconds is the
-// aggregate runtime from the most recent aggregate-eligible full run. Examples
-// holds per-example metadata when available.
+// aggregate runtime from the most recent aggregate-eligible full run.
 type FileEntry struct {
-	SourceCwd      string         `json:"source_cwd"`
-	MtimeUnixNano  int64          `json:"mtime_unix_nano"`
-	SizeBytes      int64          `json:"size_bytes"`
-	RuntimeSeconds float64        `json:"runtime_seconds"`
-	Examples       exampleEntries `json:"examples,omitempty"`
-}
-
-// ExampleEntry is the per-example record.
-type ExampleEntry struct {
-	ID                    string  `json:"id"`
-	LineNumber            int     `json:"line_number"`
-	LocationRerunArgument string  `json:"location_rerun_argument,omitempty"`
-	RuntimeSeconds        float64 `json:"runtime_seconds"`
+	RuntimeSeconds float64 `json:"runtime_seconds"`
 }
 
 // NewCache returns an empty runtime cache.
@@ -74,12 +59,8 @@ func LoadCache(path string) *Cache {
 	}
 
 	var cache *Cache
-	if len(data) >= 2<<20 && runtime.GOMAXPROCS(0) > 1 {
-		cache = decodeCacheParallel(data)
-	} else {
-		if err := json.Unmarshal(data, &cache, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)); err != nil {
-			return NewCache()
-		}
+	if err := json.Unmarshal(data, &cache, jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true)); err != nil {
+		return NewCache()
 	}
 	if cache == nil {
 		return NewCache()
@@ -157,98 +138,4 @@ func (c *Cache) FileRuntimes() map[string]float64 {
 		out[path] = entry.RuntimeSeconds
 	}
 	return out
-}
-
-// SourceFreshness reads mtime and size of a source file. ok is false if the
-// file cannot be stat'd.
-func SourceFreshness(path string) (mtimeUnixNano, sizeBytes int64, ok bool) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return 0, 0, false
-	}
-	return info.ModTime().UnixNano(), info.Size(), true
-}
-
-// IsExamplesFresh reports whether cached examples for a file match the
-// current source file's mtime/size.
-func (c *Cache) IsExamplesFresh(filePath string) bool {
-	entry, ok := c.Files[filePath]
-	if !ok {
-		return false
-	}
-	mtime, size, ok := SourceFreshness(filePath)
-	if !ok {
-		return false
-	}
-	return entry.MtimeUnixNano == mtime && entry.SizeBytes == size
-}
-
-// MergeAggregateRun records the result of an aggregate-eligible full-file run.
-// It replaces the file's examples and runtime aggregate, and records current
-// source freshness. The caller must have already verified this is an
-// aggregate-eligible run.
-func (c *Cache) MergeAggregateRun(filePath string, mtimeUnixNano, sizeBytes int64, runtimeSeconds float64, examples map[string]*ExampleEntry) {
-	c.Files[filePath] = FileEntry{
-		MtimeUnixNano:  mtimeUnixNano,
-		SizeBytes:      sizeBytes,
-		RuntimeSeconds: runtimeSeconds,
-		Examples:       exampleSlice(examples),
-	}
-}
-
-func exampleSlice(examples map[string]*ExampleEntry) []ExampleEntry {
-	if len(examples) == 0 {
-		return nil
-	}
-	ids := make([]string, 0, len(examples))
-	for id, ex := range examples {
-		if ex != nil {
-			ids = append(ids, id)
-		}
-	}
-	slices.Sort(ids)
-
-	out := make([]ExampleEntry, 0, len(ids))
-	for _, id := range ids {
-		entry := *examples[id]
-		entry.ID = id
-		out = append(out, entry)
-	}
-	return out
-}
-
-// MergeObservations records per-example observations from a partial run for a
-// single file. It never modifies RuntimeSeconds and never prunes examples
-// missing from this run. If the file has no existing entry, nothing is written:
-// partial runs must not create file-level aggregates.
-func (c *Cache) MergeObservations(filePath string, examples map[string]*ExampleEntry) {
-	existing, ok := c.Files[filePath]
-	if !ok {
-		return
-	}
-	idx := existing.ExampleIndex()
-	for id, ex := range examples {
-		if ex == nil {
-			continue
-		}
-		entry := *ex
-		entry.ID = id
-		if i, ok := idx[id]; ok {
-			existing.Examples[i] = entry
-		} else {
-			idx[id] = len(existing.Examples)
-			existing.Examples = append(existing.Examples, entry)
-		}
-	}
-	c.Files[filePath] = existing
-}
-
-func (f *FileEntry) ExampleIndex() map[string]int {
-	idx := make(map[string]int, len(f.Examples))
-	for i, ex := range f.Examples {
-		if ex.ID != "" {
-			idx[ex.ID] = i
-		}
-	}
-	return idx
 }
