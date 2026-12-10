@@ -9,18 +9,13 @@
 
 * Fix Enter in Minitest watch mode so it runs all matching tests. [#227](https://github.com/rsanheim/plur/pull/227)
 * Reduce runtime-cache size and load large caches in parallel. Plur rebuilds existing timing data on the next full test run after upgrading. [#218](https://github.com/rsanheim/plur/pull/218)
-* Update Bundler to 4.1.1, refresh development gems, and remove Guard. [#226](https://github.com/rsanheim/plur/pull/226)
-* Update the Rails fixture to websocket-driver 0.9.1 and websocket-extensions 0.3.0. [#225](https://github.com/rsanheim/plur/pull/225)
+* Update Bundler to 4.1.1, refresh development gems, and remove Guard. Update the Rails fixture to websocket-driver 0.9.1 and websocket-extensions 0.3.0. [#226](https://github.com/rsanheim/plur/pull/226), [#225](https://github.com/rsanheim/plur/pull/225)
 
 ## v0.82.2 - 2026-11-28
 
 * Fix "Failed examples" rerun commands on multi-worker RSpec runs. When failing examples share a line (loops, shared examples), plur now prints the same rerun line as RSpec, with the example id (`rspec ./spec/foo_spec.rb[1:1]`), instead of a `file:line` that reruns every example on that line. [#222](https://github.com/rsanheim/plur/pull/222)
 * Build with Go 1.27.4 and update kong, doublestar, go-json, x/term, and x/sys. [#199](https://github.com/rsanheim/plur/pull/199)
-* Update Ruby to 4.0.10. [#219](https://github.com/rsanheim/plur/pull/219)
-* Update Bundler to 4.1.0. [#220](https://github.com/rsanheim/plur/pull/220)
-* Give each spec example its own `HOME`. [#211](https://github.com/rsanheim/plur/pull/211)
-* Update fixture gems and improve CI caching.
-* Configure the docs site for plur.run. [#206](https://github.com/rsanheim/plur/pull/206)
+* Development, CI, and docs upkeep: Ruby 4.0.10, Bundler 4.1.0, fixture gem updates, isolated HOME per spec example, CI caching, and the plur.run docs site. [#219](https://github.com/rsanheim/plur/pull/219), [#220](https://github.com/rsanheim/plur/pull/220), [#211](https://github.com/rsanheim/plur/pull/211), [#206](https://github.com/rsanheim/plur/pull/206)
 
 ## v0.82.1 - 2026-10-20
 
