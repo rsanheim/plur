@@ -64,7 +64,7 @@ jobs:
 
   test-goreleaser:
     docker:
-      - image: cimg/base:2026.10
+      - image: cimg/base:2026.11
     resource_class: medium
     working_directory: ~/project
     steps:
@@ -106,7 +106,7 @@ jobs:
 
   test-go-race:
     docker:
-      - image: cimg/base:2026.10
+      - image: cimg/base:2026.11
     resource_class: medium
     working_directory: ~/project
     steps:
