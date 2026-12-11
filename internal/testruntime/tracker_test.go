@@ -1,6 +1,7 @@
 package testruntime
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -168,6 +169,94 @@ func TestAddTestNotification_AttributesSharedExampleToOwner(t *testing.T) {
 	assert.Equal(t, 0.5, pending["spec/models/user_spec.rb"])
 	_, supportFilePresent := pending["spec/support/shared_examples/user_role.rb"]
 	assert.False(t, supportFilePresent, "shared support file must not accumulate phantom runtime")
+}
+
+// Ruby's plur formatter keeps an example when Zlib.crc32(scoped_id) % 64 is
+// in its worker's buckets; these values come from Ruby.
+func TestSplitBucketMatchesRubyZlibCrc32(t *testing.T) {
+	assert.Equal(t, 54, SplitBucket("1:1"))
+	assert.Equal(t, 12, SplitBucket("1:2"))
+	assert.Equal(t, 0, SplitBucket("1:10"))
+	assert.Equal(t, 52, SplitBucket("2:3:1"))
+}
+
+func TestSplitWeights(t *testing.T) {
+	seconds := make([]float64, SplitBuckets)
+	seconds[3] = 3.0
+	seconds[7] = 1.0
+	rt := trackerWithCache(t, map[string]FileEntry{
+		"spec/split_spec.rb": {RuntimeSeconds: 4.0, SplitSeconds: seconds},
+		"spec/other_spec.rb": {RuntimeSeconds: 4.0},
+	})
+
+	weights := rt.SplitWeights("spec/split_spec.rb")
+	assert.Len(t, weights, SplitBuckets)
+	assert.Equal(t, 0.75, weights[3])
+	assert.Equal(t, 0.25, weights[7])
+	assert.Zero(t, weights[0])
+
+	for _, w := range rt.SplitWeights("spec/other_spec.rb") {
+		assert.Equal(t, 1.0/SplitBuckets, w)
+	}
+}
+
+func TestSaveToFile_SplitSeconds(t *testing.T) {
+	tempDir := t.TempDir()
+	split := writeFixtureSpec(t, tempDir, "split_spec.rb")
+	unsplit := writeFixtureSpec(t, tempDir, "unsplit_spec.rb")
+	plain := writeFixtureSpec(t, tempDir, "plain_spec.rb")
+	recorded := make([]float64, SplitBuckets)
+	recorded[0] = 9.0
+	rt := trackerWithCache(t, map[string]FileEntry{unsplit: {RuntimeSeconds: 9.0, SplitSeconds: recorded}})
+
+	rt.TrackSplit(split)
+	for _, file := range []string{split, unsplit, plain} {
+		rt.AddRuntime(file, 1.0)
+		rt.AddSplitSeconds(types.TestCaseNotification{
+			FilePath:              file,
+			LocationRerunArgument: file + ":3",
+			ScopedID:              "1:1",
+			Duration:              500 * time.Millisecond,
+		})
+	}
+	require.NoError(t, rt.SaveToFile())
+
+	files := LoadCache(rt.RuntimeFilePath()).Files
+	want := make([]float64, SplitBuckets)
+	want[SplitBucket("1:1")] = 0.5
+	assert.Equal(t, want, files[split].SplitSeconds, "saved for a file split this run")
+	assert.Nil(t, files[unsplit].SplitSeconds, "dropped for a file not split this run")
+	assert.Nil(t, files[plain].SplitSeconds, "omitted for a file never split")
+}
+
+func TestAddSplitSeconds_AttributesSharedExampleToOwner(t *testing.T) {
+	rt, err := NewRuntimeTracker(t.TempDir())
+	require.NoError(t, err)
+
+	rt.AddSplitSeconds(types.TestCaseNotification{
+		FilePath:              "spec/support/shared_examples/user_role.rb",
+		LocationRerunArgument: "./spec/models/user_spec.rb:42",
+		ScopedID:              "1:5:1",
+		Duration:              500 * time.Millisecond,
+	})
+
+	assert.Equal(t, 0.5, rt.splitSeconds["spec/models/user_spec.rb"][SplitBucket("1:5:1")])
+	assert.NotContains(t, rt.splitSeconds, "spec/support/shared_examples/user_role.rb")
+}
+
+// trackerWithCache returns a tracker whose loaded runtime cache holds entries.
+func trackerWithCache(t *testing.T, entries map[string]FileEntry) *RuntimeTracker {
+	t.Helper()
+	dir := t.TempDir()
+	rt, err := NewRuntimeTracker(dir)
+	require.NoError(t, err)
+	cache := NewCache()
+	maps.Copy(cache.Files, entries)
+	require.NoError(t, SaveCache(cache, rt.RuntimeFilePath(), "test", "", time.Now()))
+
+	rt, err = NewRuntimeTracker(dir)
+	require.NoError(t, err)
+	return rt
 }
 
 func writeFixtureSpec(t *testing.T, dir, name string) string {
