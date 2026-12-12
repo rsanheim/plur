@@ -16,7 +16,7 @@ RSpec.describe "Plur runtime tracking" do
 
           matches = Dir.glob(File.join(custom_plur_home, "runtime", "*.json"))
           expect(matches.size).to eq(1)
-          expect(matches.first).to match(%r{#{custom_plur_home}/runtime/[a-f0-9]{16}\.json$})
+          expect(matches.first).to match(%r{#{custom_plur_home}/runtime/[\w.-]+-fixtures-projects-default-ruby-[a-f0-9]{16}\.json$})
           expect(plur_home).not_to exist
         end
       end
@@ -24,12 +24,12 @@ RSpec.describe "Plur runtime tracking" do
   end
 
   context "runtime data collection (versioned schema)" do
-    it "writes a cache with meta, run metadata, file aggregates, and example index" do
+    it "writes a cache with meta, run metadata, and file runtimes" do
       Dir.chdir(default_ruby_dir) do
         run_plur("-n", "2")
 
         data, runtime_file = runtime_cache_data
-        expect(data["meta"]["schema_version"]).to eq(5)
+        expect(data["meta"]["schema_version"]).to eq(6)
         expect(data["meta"]["plur_version"]).to be_a(String).and(satisfy { |v| !v.empty? })
         expect(data["run"]["cwd"]).to eq(default_ruby_dir.to_s)
         expect(Time.iso8601(data["run"]["last_run_at"]).utc.iso8601).to eq(data["run"]["last_run_at"])
@@ -39,19 +39,10 @@ RSpec.describe "Plur runtime tracking" do
         expect(files).to include("spec/calculator_spec.rb")
 
         entry = files["spec/calculator_spec.rb"]
+        expect(entry.keys).to eq(["runtime_seconds"])
         expect(entry["runtime_seconds"]).to be > 0
-        expect(entry["mtime_unix_nano"]).to be > 0
-        expect(entry["size_bytes"]).to be > 0
-        expect(entry).not_to include("example_index_complete")
 
-        examples = entry["examples"]
-        expect(examples).to be_a(Hash)
-        expect(examples).not_to be_empty
-        expect(examples["id"].first).to include("calculator_spec.rb")
-        expect(examples["line_number"].first).to be > 0
-        expect(examples["runtime_seconds"].first).to be >= 0
-
-        expect(runtime_file).to match(%r{#{plur_home}/runtime/[a-f0-9]{16}\.json$})
+        expect(runtime_file).to match(%r{#{plur_home}/runtime/[\w.-]+-fixtures-projects-default-ruby-[a-f0-9]{16}\.json$})
       end
     end
 
@@ -76,7 +67,7 @@ RSpec.describe "Plur runtime tracking" do
         run_plur("-n", "2")
 
         data = JSON.parse(File.read(cache_path))
-        expect(data["meta"]["schema_version"]).to eq(5)
+        expect(data["meta"]["schema_version"]).to eq(6)
         expect(data["files"]).to include("spec/calculator_spec.rb")
       end
     end
@@ -89,7 +80,6 @@ RSpec.describe "Plur runtime tracking" do
         data, _ = runtime_cache_data
         entry = data["files"]["spec/mixed_results_spec.rb"]
         expect(entry["runtime_seconds"]).to be > 0
-        expect(entry["examples"]).not_to be_empty
       end
     end
 
@@ -138,7 +128,7 @@ RSpec.describe "Plur runtime tracking" do
 
         cache = {
           "meta" => {
-            "schema_version" => 5,
+            "schema_version" => 6,
             "plur_version" => "fixture"
           },
           "run" => {
@@ -146,7 +136,7 @@ RSpec.describe "Plur runtime tracking" do
             "last_run_at" => "2026-05-22T00:00:00Z"
           },
           "files" => files.transform_values { |rt|
-            {"mtime_unix_nano" => 0, "size_bytes" => 0, "runtime_seconds" => rt}
+            {"runtime_seconds" => rt}
           }
         }
 
@@ -180,33 +170,23 @@ RSpec.describe "Plur runtime tracking" do
         original = initial["files"]["spec/calculator_spec.rb"]
         expect(original["runtime_seconds"]).to be > 0
 
-        original_example_count = original["examples"]["id"].size
-        focused_line = original["examples"]["line_number"].first
-
-        run_plur("-n", "1", "spec/calculator_spec.rb:#{focused_line}")
+        run_plur("-n", "1", "spec/calculator_spec.rb:11")
 
         updated, _ = runtime_cache_data
         entry = updated["files"]["spec/calculator_spec.rb"]
         expect(entry["runtime_seconds"]).to eq(original["runtime_seconds"])
-        expect(entry).not_to include("example_index_complete")
-        expect(entry["examples"]["id"].size).to eq(original_example_count)
       end
     end
 
-    it "merges per-example observations by RSpec example.id without dropping others" do
+    it "does not rewrite the cache file for a focused file:line run" do
       Dir.chdir(default_ruby_dir) do
         run_plur("-n", "2")
-        initial, _ = runtime_cache_data
-        examples = initial["files"]["spec/calculator_spec.rb"]["examples"]
-        original_example_count = examples["id"].size
-        first_id = examples["id"].first
+        _, runtime_file = runtime_cache_data
+        original = File.binread(runtime_file)
 
-        run_plur("-n", "1", "spec/calculator_spec.rb:#{examples["line_number"].first}")
+        run_plur("-n", "1", "spec/calculator_spec.rb:11")
 
-        updated, _ = runtime_cache_data
-        merged_examples = updated["files"]["spec/calculator_spec.rb"]["examples"]
-        expect(merged_examples["id"].size).to eq(original_example_count)
-        expect(merged_examples["id"]).to include(first_id)
+        expect(File.binread(runtime_file)).to eq(original)
       end
     end
 

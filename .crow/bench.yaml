@@ -14,7 +14,7 @@ labels:
   platform: linux/amd64
 
 variables:
-  - &plur_image 'registry.shark-tet.ts.net/plur/ci:2026-11-19-17a1a052'
+  - &plur_image 'registry.shark-tet.ts.net/plur/ci:2026-12-12-8b103f5f'
 
 cache:
   - key: 'bench-gems-v1-{{ arch }}-{{ checksum ".mise.toml" "Gemfile.lock" }}'

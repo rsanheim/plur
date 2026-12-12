@@ -22,30 +22,6 @@ import (
 // present in the environment is listed after them.
 var importantEnvVars = []string{"PARALLEL_TEST_PROCESSORS", "NO_COLOR", "HOME", "GOPATH"}
 
-// runtimeStats summarizes the already loaded cache.
-func runtimeStats(cache *testruntime.Cache, size int64) string {
-	if len(cache.Files) == 0 {
-		return "(file exists)"
-	}
-	var examples int
-	for _, f := range cache.Files {
-		examples += len(f.Examples)
-	}
-	return fmt.Sprintf("%s / %d files / %d examples", humanSize(size), len(cache.Files), examples)
-}
-
-// humanSize formats a byte count as KB/MB rounded to nearest unit for the
-// doctor output. Matches the style of common CLI utilities (du, ls -h).
-func humanSize(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.0fM", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.0fK", float64(n)/(1<<10))
-	}
-	return fmt.Sprintf("%dB", n)
-}
-
 func runDoctorWithConfig(globalConfig *config.GlobalConfig, runtimeConfig *runtime.RuntimeConfig) {
 	fmt.Println("Plur Doctor")
 	fmt.Println("==========")
@@ -137,10 +113,7 @@ func runDoctorWithConfig(globalConfig *config.GlobalConfig, runtimeConfig *runti
 	}
 	fmt.Printf("Runtime Data:     %s\n", runtimePath)
 
-	// Check if runtime file exists; on hit, show size / files / examples.
-	if info, statErr := os.Stat(runtimePath); err == nil && statErr == nil {
-		fmt.Printf("                  %s\n", runtimeStats(rt.Cache(), info.Size()))
-	} else {
+	if _, statErr := os.Stat(runtimePath); err != nil || statErr != nil {
 		fmt.Printf("                  (file does not exist)\n")
 	}
 	fmt.Println()
