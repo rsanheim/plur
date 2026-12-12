@@ -429,11 +429,12 @@ func (r *Runner) runCommand(workerIdx int, cmd *exec.Cmd, outputChan chan<- Outp
 
 	if result.AbnormalExit {
 		result.ExitCode = WorkerErrorExitCode
-		if err != nil {
+		switch {
+		case err != nil:
 			result.Error = fmt.Errorf("worker %d terminated abnormally: %w", workerIdx, err)
-		} else if frameworkName == "minitest" {
+		case frameworkName == "minitest":
 			result.Error = fmt.Errorf("worker %d exited without a Minitest completion report", workerIdx)
-		} else {
+		default:
 			result.Error = fmt.Errorf("worker %d exited without an RSpec completion report", workerIdx)
 		}
 	}
