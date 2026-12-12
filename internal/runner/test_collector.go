@@ -15,6 +15,7 @@ type TestCollector struct {
 	loadTime          time.Duration // from suite_started, else suite_finished
 	startedTestCount  int           // from suite_started; 0 when the framework doesn't report it
 	splitIDs          map[string]types.SplitIDs
+	suiteStarted      bool
 	suiteFinished     bool
 	suiteCounts       types.SuiteNotification // counts from suite_finished; authoritative once suiteFinished
 	rawOutput         strings.Builder
@@ -54,6 +55,7 @@ func (collector *TestCollector) AddNotification(n types.TestNotification) {
 	case types.SuiteStarted:
 		if suite, ok := n.(types.SuiteNotification); ok {
 			collector.loadTime = suite.LoadTime
+			collector.suiteStarted = true
 			collector.startedTestCount = suite.TestCount
 			collector.splitIDs = suite.SplitIDs
 		}
