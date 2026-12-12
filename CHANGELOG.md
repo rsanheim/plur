@@ -2,8 +2,14 @@
 
 ## Unreleased
 
-* Runtime cache files are named after their project, for example `~/.plur/runtime/rubocop-5a1129c4bc21edab.json`. Plur starts a new cache under the new name on the next full run; cache files named only by a hash are no longer read and can be deleted.
-* `--rspec-split` gives each worker the whole spec file and splits its examples by a hash of each example's id, so every example runs exactly once. `--tag`, exclusion filters, and new examples behave as in an unsplit run, and splitting no longer depends on file mtimes, sizes, or which worktree recorded the timings. Plur fails a split run if workers load different examples or an example runs twice. The runtime cache stores one runtime per file, focused and tagged runs save nothing, and `plur doctor` no longer prints file and example counts.
+## v0.83.0 - 2026-12-12
+
+* Build Plur with [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5) for security fixes in JSON, MIME, multipart form, and HTTP handling.
+* `--rspec-split` now assigns examples to workers by hashing each example’s ID. Each worker loads the whole file, so tags, exclusion filters, and new examples behave as they do in an unsplit run. Plur fails the run if workers load different examples or run an example twice. [#248](https://github.com/rsanheim/plur/pull/248)
+* Plur now records one runtime per file and skips cache writes for focused and tagged runs. `plur doctor` no longer reports file and example counts. [#248](https://github.com/rsanheim/plur/pull/248)
+* Runtime cache filenames now include the project name, for example `~/.plur/runtime/rubocop-5a1129c4bc21edab.json`. Plur creates a new cache on the next full run. You can delete old files named only by a hash. [#250](https://github.com/rsanheim/plur/pull/250)
+* Update RSpec to 3.13.2 and Rack to 3.2.9 in test fixtures. [#234](https://github.com/rsanheim/plur/pull/234), [#229](https://github.com/rsanheim/plur/pull/229)
+* Update Python to 3.15.2 and the CircleCI Go orb to 3.0.4, configure Renovate, remove CodSpeed, and clean up changelog references. [#231](https://github.com/rsanheim/plur/pull/231), [#233](https://github.com/rsanheim/plur/pull/233), [#228](https://github.com/rsanheim/plur/pull/228), [#243](https://github.com/rsanheim/plur/pull/243), [#251](https://github.com/rsanheim/plur/pull/251)
 
 ## v0.82.3 - 2026-12-04
 
