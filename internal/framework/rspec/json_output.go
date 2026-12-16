@@ -1,5 +1,7 @@
 package rspec
 
+import "github.com/rsanheim/plur/internal/types"
+
 // StreamingMessage represents a single PLUR_JSON line from the formatter
 type StreamingMessage struct {
 	Type            string         `json:"type"`
@@ -41,6 +43,7 @@ type StreamExample struct {
 
 // LoadSummary represents the load_summary message's summary field
 type LoadSummary struct {
-	Count    int     `json:"count"`
-	LoadTime float64 `json:"load_time"`
+	Count    int                       `json:"count"`
+	LoadTime float64                   `json:"load_time"`
+	Split    map[string]types.SplitIDs `json:"split,omitempty"`
 }

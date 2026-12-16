@@ -13,13 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	benchFileCount    = 745
-	benchExampleCount = 31672
-)
+const benchFileCount = 745
 
 func BenchmarkCache_LoadLargeRspecCache(b *testing.B) {
-	cache := buildRspecCache(benchFileCount, benchExampleCount)
+	cache := buildRspecCache(benchFileCount)
 	dir := b.TempDir()
 	path := filepath.Join(dir, "runtime.json")
 	savedAt := time.Date(2026, 5, 22, 20, 48, 43, 0, time.UTC)
@@ -76,22 +73,18 @@ func TestCacheLoadBudget(t *testing.T) {
 
 func BenchmarkCache_Scale(b *testing.B) {
 	for _, size := range []struct {
-		name     string
-		files    int
-		examples int
+		name  string
+		files int
 	}{
-		{"Empty", 0, 0},
-		{"Small", 25, 250},
-		{"Medium", 250, 5000},
-		{"RuboCop", benchFileCount, benchExampleCount},
-		{"ExtraLarge", 3000, 150000},
-		{"OneLargeFile", 1, 150000},
-		{"HalfMillion", 10000, 500000},
-		{"Million", 20000, 1000000},
-		{"FilesOnly", 10000, 0},
+		{"Empty", 0},
+		{"Small", 25},
+		{"Medium", 250},
+		{"RuboCop", benchFileCount},
+		{"ExtraLarge", 3000},
+		{"Huge", 20000},
 	} {
 		b.Run(size.name, func(b *testing.B) {
-			cache := buildRspecCache(size.files, size.examples)
+			cache := buildRspecCache(size.files)
 			path := filepath.Join(b.TempDir(), "runtime.json")
 			savedAt := time.Date(2026, 5, 22, 20, 48, 43, 0, time.UTC)
 			requireBenchmarkNoError(b, SaveCache(cache, path, "bench", "/Users/example/rubocop", savedAt))
@@ -120,32 +113,11 @@ func BenchmarkCache_Scale(b *testing.B) {
 	}
 }
 
-func buildRspecCache(fileCount, exampleCount int) *Cache {
+func buildRspecCache(fileCount int) *Cache {
 	cache := NewCache()
-	examplesLeft := exampleCount
 	for fileIndex := range fileCount {
-		filesLeft := fileCount - fileIndex
-		examplesForFile := examplesLeft / filesLeft
-		if examplesLeft%filesLeft != 0 {
-			examplesForFile++
-		}
-		examplesLeft -= examplesForFile
-
 		filePath := fmt.Sprintf("spec/rubocop/cop/generated_%03d_spec.rb", fileIndex)
-		examples := make(map[string]*ExampleEntry, examplesForFile)
-		var runtime float64
-		for exampleIndex := range examplesForFile {
-			line := 10 + exampleIndex*3
-			exampleID := fmt.Sprintf("./%s[1:%d:%d]", filePath, fileIndex+1, exampleIndex+1)
-			exampleRuntime := 0.001 + float64((fileIndex+exampleIndex)%97)/10000
-			runtime += exampleRuntime
-			examples[exampleID] = &ExampleEntry{
-				LineNumber:            line,
-				LocationRerunArgument: fmt.Sprintf("./%s:%d", filePath, line),
-				RuntimeSeconds:        exampleRuntime,
-			}
-		}
-		cache.MergeAggregateRun(filePath, int64(1_700_000_000_000_000_000+fileIndex), int64(1_000+fileIndex), runtime, examples)
+		cache.Files[filePath] = FileEntry{RuntimeSeconds: 0.1 + float64(fileIndex%97)/100}
 	}
 	return cache
 }
