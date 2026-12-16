@@ -47,7 +47,7 @@ jobs:
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
-          version: "v2.18.3"
+          version: "v2.20.6"
           args: release --clean --release-notes=/tmp/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,7 +58,7 @@ jobs:
         uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
-          version: "v2.18.3"
+          version: "v2.20.6"
           args: release --snapshot --clean --skip=publish --release-notes=/tmp/notes.md
 
       - name: Verify snapshot artifacts
