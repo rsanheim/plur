@@ -2,10 +2,13 @@ package runner
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +24,7 @@ import (
 const (
 	EnvTestEnvNumber      = "TEST_ENV_NUMBER"
 	EnvParallelTestGroups = "PARALLEL_TEST_GROUPS"
+	EnvSplit              = "PLUR_SPLIT"
 	DefaultWorkerCount    = 4
 )
 
@@ -56,8 +60,8 @@ func NewRunner(cfg *config.GlobalConfig, files []string, j framework.Job, extraA
 // Group files, build the commands, then either print them for dry-run or execute them
 func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
 	// planning...
-	groups := r.groupFiles()
-	commands, err := r.buildCommands(groups)
+	groups, chunks := r.groupFiles()
+	commands, err := r.buildCommands(groups, chunks)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -73,6 +77,11 @@ func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
 	}
 
 	results, wallTime := r.executeWorkers(commands)
+	if len(chunks) > 0 {
+		if err := checkSplit(results); err != nil {
+			return nil, 0, err
+		}
+	}
 	for _, result := range results {
 		if !result.AbnormalExit && !result.Incomplete {
 			for _, test := range result.Tests {
@@ -112,17 +121,18 @@ func (r *Runner) RunArgsPerWorker(args []string) error {
 	return nil
 }
 
-func (r *Runner) groupFiles() []testruntime.FileGroup {
+// groupFiles assigns files to workers. With --rspec-split, the groups also hold
+// chunk targets, which the returned map resolves to their file and chunk.
+func (r *Runner) groupFiles() ([]testruntime.FileGroup, map[string]splitChunk) {
 	if len(r.files) == 0 {
-		return nil
+		return nil, nil
 	}
 	runtimeData := r.tracker.LoadedData()
 
 	files := r.files
-	if r.shouldExpandSplits() {
-		expandedFiles, expandedRuntimes := r.expandRspecSplits(runtimeData)
-		files = expandedFiles
-		runtimeData = expandedRuntimes
+	var chunks map[string]splitChunk
+	if r.shouldSplit() {
+		files, chunks = r.splitFiles(runtimeData)
 	}
 
 	var groups []testruntime.FileGroup
@@ -133,62 +143,126 @@ func (r *Runner) groupFiles() []testruntime.FileGroup {
 		groups = testruntime.GroupSpecFilesBySize(files, r.config.WorkerCount)
 		logger.Logger.Debug("Using size-based grouping (no runtime data available)")
 	}
-	return groups
+	return groups, chunks
 }
 
-// shouldExpandSplits reports whether the runner should expand long-running
-// RSpec files into focused file:line targets before grouping.
-func (r *Runner) shouldExpandSplits() bool {
+// shouldSplit reports whether long-running RSpec files may be split across
+// workers. A user's -e/--example filter overrides RSpec exclusion filters, so
+// every chunk would run every match; such runs are not split.
+func (r *Runner) shouldSplit() bool {
 	if r.job.Framework.Name != "rspec" || r.config.WorkerCount <= 1 || !r.config.RspecSplit {
 		return false
+	}
+	for _, arg := range r.extraArgs {
+		if strings.HasPrefix(arg, "-e") || strings.HasPrefix(arg, "-E") || strings.HasPrefix(arg, "--example") {
+			return false
+		}
 	}
 	return true
 }
 
-// expandRspecSplits walks the file list and replaces long-pole files with
-// focused file:line targets when the runtime cache has fresh example lines for
-// them. Files that cannot be split (no fresh cache, too few examples, under
-// the per-worker budget) pass through unchanged.
-//
-// Returns the expanded file list and a runtime map keyed by the expanded
-// targets, suitable for testruntime.GroupSpecFilesByRuntime.
-func (r *Runner) expandRspecSplits(fileRuntimes map[string]float64) ([]string, map[string]float64) {
-	budget := perWorkerBudget(fileRuntimes, r.files, r.config.WorkerCount)
-	cache := r.tracker.Cache()
+// splitChunk is one share of a split file: chunk index of count.
+type splitChunk struct {
+	file  string
+	count int
+	index int
+}
 
-	expandedFiles := make([]string, 0, len(r.files))
-	expandedRuntimes := make(map[string]float64, len(r.files))
+// splitFiles replaces each file whose recorded runtime exceeds the per-worker
+// budget with min(workers, ceil(runtime / budget)) chunk targets, and records
+// each chunk's share of the runtime in fileRuntimes so the grouper balances
+// chunks like files.
+func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[string]splitChunk) {
+	budget := perWorkerBudget(fileRuntimes, r.files, r.config.WorkerCount)
+	files := make([]string, 0, len(r.files))
+	chunks := make(map[string]splitChunk)
 
 	for _, file := range r.files {
-		runtime, hasRuntime := fileRuntimes[file]
-		if !hasRuntime {
-			logger.Logger.Debug("rspec-split skipped", "file", file, "reason", "no recorded runtime")
-			expandedFiles = append(expandedFiles, file)
-			continue
-		}
-		if !r.tracker.ExamplesFresh(file) {
-			logger.Logger.Debug("rspec-split skipped", "file", file, "reason", "examples not fresh")
-			expandedFiles = append(expandedFiles, file)
-			expandedRuntimes[file] = runtime
+		runtime, ok := fileRuntimes[file]
+		if !ok || runtime <= budget {
+			files = append(files, file)
 			continue
 		}
 
-		decision := cache.SplitFile(file, r.config.WorkerCount, budget)
-		if len(decision) <= 1 {
-			logger.Logger.Debug("rspec-split skipped", "file", file, "reason", "under per-worker budget or too few examples", "runtime", runtime, "budget", budget)
-			expandedFiles = append(expandedFiles, file)
-			expandedRuntimes[file] = runtime
-			continue
-		}
-
-		logger.Logger.Debug("rspec-split applied", "file", file, "chunks", len(decision))
-		for target, chunkRuntime := range decision {
-			expandedFiles = append(expandedFiles, target)
-			expandedRuntimes[target] = chunkRuntime
+		count := min(r.config.WorkerCount, int(math.Ceil(runtime/budget)))
+		logger.Logger.Debug("rspec-split applied", "file", file, "chunks", count, "runtime", runtime, "budget", budget)
+		for index := range count {
+			target := fmt.Sprintf("%s (chunk %d of %d)", file, index, count)
+			files = append(files, target)
+			fileRuntimes[target] = runtime / float64(count)
+			chunks[target] = splitChunk{file: file, count: count, index: index}
 		}
 	}
 
-	return expandedFiles, expandedRuntimes
+	return files, chunks
+}
+
+// workerSplit replaces a worker's chunk targets with their file paths, once
+// each, and returns the worker's PLUR_SPLIT plan: file -> [chunk count, [this
+// worker's chunk indexes]], e.g. {"spec/slow_spec.rb":[3,[0,2]]}. The plan is
+// empty when the worker has no split files.
+func workerSplit(targets []string, chunks map[string]splitChunk) ([]string, string) {
+	files := make([]string, 0, len(targets))
+	counts := make(map[string]int)
+	indexes := make(map[string][]int)
+	for _, target := range targets {
+		chunk, ok := chunks[target]
+		if !ok {
+			files = append(files, target)
+			continue
+		}
+		if _, seen := counts[chunk.file]; !seen {
+			files = append(files, chunk.file)
+			counts[chunk.file] = chunk.count
+		}
+		indexes[chunk.file] = append(indexes[chunk.file], chunk.index)
+	}
+	if len(counts) == 0 {
+		return files, ""
+	}
+
+	plan := make(map[string][2]any, len(counts))
+	for file, count := range counts {
+		slices.Sort(indexes[file])
+		plan[file] = [2]any{count, indexes[file]}
+	}
+	data, _ := json.Marshal(plan)
+	return files, string(data)
+}
+
+// checkSplit fails a split run whose workers loaded different examples from a
+// split file, or that ran an example more than once. Either means the chunks
+// did not partition the file. Workers that errored outside examples report
+// what they managed to load, so they are not compared.
+func checkSplit(results []WorkerResult) error {
+	firstWorker := make(map[string]int)
+	for i, result := range results {
+		if result.AbnormalExit || result.ErrorCount > 0 {
+			continue
+		}
+		for file, ids := range result.SplitIDs {
+			w, ok := firstWorker[file]
+			if !ok {
+				firstWorker[file] = i
+				continue
+			}
+			if other := results[w].SplitIDs[file]; other != ids {
+				return fmt.Errorf("rspec-split: workers loaded different examples from %s: worker %d loaded %d (digest %s), worker %d loaded %d (digest %s); a split file must define the same examples in every worker; rerun without --rspec-split to see test results",
+					file, w, other.Count, other.Digest, i, ids.Count, ids.Digest)
+			}
+		}
+	}
+
+	ran := make(map[string]bool)
+	for _, result := range results {
+		for _, test := range result.Tests {
+			if ran[test.TestID] {
+				return fmt.Errorf("rspec-split: example %s ran more than once; rerun without --rspec-split to see test results", test.TestID)
+			}
+			ran[test.TestID] = true
+		}
+	}
+	return nil
 }
 
 // perWorkerBudget returns the target per-worker runtime (seconds) used as the
@@ -210,17 +284,20 @@ func perWorkerBudget(fileRuntimes map[string]float64, files []string, workerCoun
 	return total / float64(workerCount)
 }
 
-func (r *Runner) buildCommands(groups []testruntime.FileGroup) ([]*exec.Cmd, error) {
+// buildCommands sets PLUR_SPLIT on every worker, empty when the worker has no
+// split files, so a nested plur or rspec never inherits an outer plan.
+func (r *Runner) buildCommands(groups []testruntime.FileGroup, chunks map[string]splitChunk) ([]*exec.Cmd, error) {
 	commands := make([]*exec.Cmd, len(groups))
 
 	for i, group := range groups {
-		args, err := r.job.BuildRunArgs(group.Files, r.config, r.extraArgs)
+		files, split := workerSplit(group.Files, chunks)
+		args, err := r.job.BuildRunArgs(files, r.config, r.extraArgs)
 		if err != nil {
 			return nil, err
 		}
 
 		cmd := exec.Command(args[0], args[1:]...)
-		cmd.Env = r.buildEnv(i, len(groups))
+		cmd.Env = append(r.buildEnv(i, len(groups)), EnvSplit+"="+split)
 		commands[i] = cmd
 	}
 
@@ -277,7 +354,7 @@ func (r *Runner) testLabel() string {
 }
 
 func (r *Runner) frameworkLabel() string {
-	if r.shouldExpandSplits() {
+	if r.shouldSplit() {
 		return r.job.Framework.Name + ", split"
 	}
 	return r.job.Framework.Name

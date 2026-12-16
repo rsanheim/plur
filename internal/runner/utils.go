@@ -49,6 +49,9 @@ func dryRunString(cmd *exec.Cmd) string {
 			strings.HasPrefix(env, "RAILS_ENV=") {
 			extras = append(extras, env)
 		}
+		if plan, ok := strings.CutPrefix(env, EnvSplit+"="); ok && plan != "" {
+			extras = append(extras, EnvSplit+"='"+plan+"'")
+		}
 	}
 	cmdStr := strings.Join(cmd.Args, " ")
 	if len(extras) > 0 {

@@ -13,7 +13,7 @@ plur doctor
 * Operating system, architecture, CPU count, Go version, and working directory
 * Ruby, Bundler, and RSpec versions or availability errors
 * Watcher availability, binary path, and version
-* Cache directory and runtime data path, with file size and test counts when available
+* Cache directory and runtime data path, noting when the runtime data file does not exist
 * Environment variables, active configuration files, worker count, and color settings
 * Selected job, command, target patterns, and existing watch directories
 

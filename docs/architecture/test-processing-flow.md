@@ -55,5 +55,5 @@ worker errors.
 After workers finish and the output channel drains, `SpecCmd.Run` combines their
 results through `internal/runner/result.go`. Final output uses the framework's
 summary format and includes failure details and RSpec rerun commands where
-applicable. Successful runs with examples update the
+applicable. Full runs with examples, including runs with failures, update the
 [runtime cache](../usage.md#runtime-tracking).
