@@ -31,10 +31,9 @@ RSpec.describe "Plur --rspec-split (experimental)" do
         warm_run = run_plur("-n", "1", "--color=never")
         expect(warm_run.out).to include("4 examples, 0 failures")
         cache, runtime_file = runtime_cache_data
-        expect(cache.fetch("files").fetch("spec/interrupted_spec.rb").fetch("examples").fetch("id").size).to eq(4)
+        expect(cache.fetch("files").fetch("spec/interrupted_spec.rb").fetch("runtime_seconds")).to be > 0
         original_cache = File.binread(runtime_file)
 
-        # Change only the environment: source freshness must still match.
         interrupted_run = run_plur_allowing_errors("-n", "1", "--color=never",
           env: {"PLUR_TEST_EXIT_EARLY" => "1"})
         expect(interrupted_run.exit_status).to eq(70)
@@ -71,7 +70,6 @@ RSpec.describe "Plur --rspec-split (experimental)" do
         warm_run = run_plur("-n", "1", "--color=never")
         expect(warm_run.out).to include("4 examples, 0 failures")
 
-        # Change only the environment: source freshness must still match.
         failed_run = run_plur_allowing_errors("-n", "1", "--color=never",
           env: {"PLUR_TEST_FAIL" => "1"})
         expect(failed_run.exit_status).to eq(1)
@@ -86,90 +84,127 @@ RSpec.describe "Plur --rspec-split (experimental)" do
     end
   end
 
-  it "passes through file-level targets in dry-run when cache lacks examples" do
-    Dir.chdir(default_ruby_dir) do
-      # Without a cache, splitting is impossible.
-      result = run_plur("--rspec-split", "--dry-run", "-n", "4")
-      worker_lines = result.err.lines.select { |l| l.include?("[dry-run] Worker") }
-      expect(worker_lines).not_to be_empty
-      # No worker should have a file:line target with the splitter format.
-      worker_lines.each do |line|
-        line.scan(/spec\/[\w\/]+_spec\.rb(?::\d+)+/) do |target|
-          raise "unexpected split target in cold-cache run: #{target}"
+  it "honors --tag inclusions and exclusions in a split file" do
+    tmp_root = ROOT_PATH.join("tmp")
+    FileUtils.mkdir_p(tmp_root)
+
+    Dir.mktmpdir("tag-split-", tmp_root.to_s) do |project|
+      FileUtils.mkdir_p(File.join(project, "spec"))
+      File.write(File.join(project, "spec", "slow_spec.rb"), <<~RUBY)
+        RSpec.describe "Slow" do
+          it("one", :slow) { sleep 0.1 }
+          it("two") { sleep 0.1 }
+          it("three") { sleep 0.1 }
+          it("four", :slow) { sleep 0.1 }
+          it("five") { sleep 0.1 }
+          it("six") { sleep 0.1 }
+        end
+      RUBY
+      File.write(File.join(project, "spec", "fast_spec.rb"), <<~RUBY)
+        RSpec.describe("Fast") { it("passes") { expect(1).to eq(1) } }
+      RUBY
+
+      Dir.chdir(project) do
+        run_plur("-n", "2")
+
+        result = run_plur("--rspec-split", "-n", "2", "--tag", "slow", "--color=never", "--debug")
+        aggregate_failures do
+          expect(result.err).to include("rspec-split applied")
+          expect(result.out).to include("2 examples, 0 failures")
+        end
+
+        excluded = run_plur("--rspec-split", "-n", "2", "--tag", "~slow", "--color=never", "--debug")
+        aggregate_failures do
+          expect(excluded.err).to include("rspec-split applied")
+          expect(excluded.out).to include("5 examples, 0 failures")
         end
       end
     end
   end
 
-  it "splits long-running files into focused file:line targets after the cache is warmed" do
-    Dir.chdir(default_ruby_dir) do
-      # Warm the runtime cache with a real run.
-      run_plur("-n", "2")
-      cache, runtime_file = runtime_cache_data
+  it "runs an example that exists only in the split run's environment" do
+    tmp_root = ROOT_PATH.join("tmp")
+    FileUtils.mkdir_p(tmp_root)
 
-      # Force calculator_spec to look slow so the splitter triggers.
-      entry = cache["files"]["spec/calculator_spec.rb"]
-      entry["runtime_seconds"] = 60.0
-      File.write(runtime_file, JSON.pretty_generate(cache))
+    Dir.mktmpdir("env-split-", tmp_root.to_s) do |project|
+      FileUtils.mkdir_p(File.join(project, "spec"))
+      File.write(File.join(project, "spec", "slow_spec.rb"), <<~RUBY)
+        RSpec.describe "Slow" do
+          it("one") { sleep 0.1 }
+          it("two") { sleep 0.1 }
+          it("three") { sleep 0.1 }
+          it("four") { sleep 0.1 }
+          it("five") { sleep 0.1 }
+          it("six") { sleep 0.1 }
+          it("extra") { expect(ENV["EXTRA"]).to eq("1") } if ENV["EXTRA"]
+        end
+      RUBY
+      File.write(File.join(project, "spec", "fast_spec.rb"), <<~RUBY)
+        RSpec.describe("Fast") { it("passes") { expect(1).to eq(1) } }
+      RUBY
 
-      result = run_plur("--rspec-split", "--dry-run", "-n", "4", "--debug")
-      worker_lines = result.err.lines.select { |l| l.include?("[dry-run] Worker") }
-      joined = worker_lines.join
-      expect(joined).to match(%r{spec/calculator_spec\.rb(?::\d+)+}),
-        "calculator_spec should appear as a file:line target"
-      expect(result.err).to include("rspec-split applied")
+      Dir.chdir(project) do
+        expect(run_plur("-n", "2", "--color=never").out).to include("7 examples, 0 failures")
+
+        result = run_plur("--rspec-split", "-n", "2", "--color=never", "--debug", env: {"EXTRA" => "1"})
+        aggregate_failures do
+          expect(result.err).to include("rspec-split applied")
+          expect(result.out).to include("8 examples, 0 failures")
+        end
+      end
     end
   end
 
-  it "actually runs split file:line targets and passes" do
+  it "does not split without recorded runtimes" do
     Dir.chdir(default_ruby_dir) do
-      # Warm cache, mark calculator as slow.
+      result = run_plur("--rspec-split", "--dry-run", "-n", "4")
+      expect(result.err).to include("[dry-run] Worker 0:")
+      expect(result.err).not_to include("PLUR_SPLIT")
+    end
+  end
+
+  it "gives every worker the whole long-running file and its own chunk" do
+    Dir.chdir(default_ruby_dir) do
       run_plur("-n", "2")
       cache, runtime_file = runtime_cache_data
       cache["files"]["spec/calculator_spec.rb"]["runtime_seconds"] = 60.0
       File.write(runtime_file, JSON.pretty_generate(cache))
 
-      result = run_plur("--rspec-split", "-n", "4", "spec/calculator_spec.rb")
-      expect(result.exit_status).to eq(0)
+      result = run_plur("--rspec-split", "--dry-run", "-n", "4")
+      worker_lines = result.err.lines.grep(/\[dry-run\] Worker/)
+      plans = worker_lines.map { |line| line[/PLUR_SPLIT='(.*?)'/, 1] }
+      aggregate_failures do
+        expect(worker_lines.size).to eq(4)
+        expect(worker_lines).to all(include(" spec/calculator_spec.rb"))
+        expect(result.err).not_to match(%r{calculator_spec\.rb:\d})
+        expect(plans.map { |plan| JSON.parse(plan) }).to match_array([0, 1, 2, 3].map { |i| {"spec/calculator_spec.rb" => [4, [i]]} })
+      end
     end
   end
 
-  it "does not duplicate generated examples that share a rerunnable line" do
+  it "does not split when passthrough args select examples with -e" do
+    Dir.chdir(default_ruby_dir) do
+      run_plur("-n", "2", "spec/calculator_spec.rb")
+
+      result = run_plur("--rspec-split", "--dry-run", "-n", "4", "spec/calculator_spec.rb", "--", "-e", "adds")
+      expect(result.err).to include("[dry-run] Worker 0:")
+      expect(result.err).not_to include("PLUR_SPLIT")
+    end
+  end
+
+  it "runs generated examples that share a line exactly once" do
     Dir.chdir(project_fixture("rspec-success-simple")) do
-      run_plur("-n", "2", "--color=never", "spec/generated_examples_spec.rb")
-      cache, runtime_file = runtime_cache_data
+      run_plur("-n", "2", "spec/generated_examples_spec.rb")
 
-      entry = cache.fetch("files").fetch("spec/generated_examples_spec.rb")
-      duplicate_selector, count = entry.fetch("examples").fetch("location_rerun_argument")
-        .tally.find { |_selector, count| count > 1 }
-      expect(count).to eq(4)
-
-      entry["runtime_seconds"] = 80.0
-      examples = entry.fetch("examples")
-      examples["runtime_seconds"] = examples.fetch("location_rerun_argument").map do |selector|
-        if selector == duplicate_selector
-          10.0
-        else
-          1.0
-        end
+      result = run_plur("--rspec-split", "-n", "4", "--color=never", "--debug", "spec/generated_examples_spec.rb")
+      aggregate_failures do
+        expect(result.err).to include("rspec-split applied")
+        expect(result.out).to include("8 examples, 0 failures")
       end
-      File.write(runtime_file, JSON.pretty_generate(cache))
-
-      dry_run = run_plur("--rspec-split", "--dry-run", "--debug", "-n", "4", "--color=never", "spec/generated_examples_spec.rb")
-      planned_targets = dry_run.err.scan(%r{spec/generated_examples_spec\.rb(?::\d+)+})
-      duplicate_line = duplicate_selector.split(":").last
-      duplicate_line_occurrences = planned_targets.sum do |target|
-        target.split(":").drop(1).count(duplicate_line)
-      end
-      expect(duplicate_line_occurrences).to eq(1)
-
-      result = run_plur("--rspec-split", "-n", "4", "--color=never", "spec/generated_examples_spec.rb")
-      expect(result.exit_status).to eq(0)
-      expect(result.out).to include("8 examples, 0 failures")
     end
   end
 
-  it "keeps shared examples grouped under their consumer rerunnable selectors", :pty do
+  it "splits shared examples with the spec that includes them", :pty do
     Dir.chdir(project_fixture("rspec-success-simple")) do
       raw_out, _raw_err, raw_status = Open3.capture3(
         "bundle", "exec", "rspec",
@@ -187,43 +222,73 @@ RSpec.describe "Plur --rspec-split (experimental)" do
       expect(warm_run.out).to include("5 examples, 0 failures")
       expect(warm_run.out).not_to include("with a small sum")
 
-      cache, runtime_file = runtime_cache_data
-
-      files = cache.fetch("files")
+      files = runtime_cache_data.first.fetch("files")
       expect(files).to include("spec/shared_example_consumers_spec.rb")
       expect(files).not_to include("spec/support/shared_examples/arithmetic_examples.rb")
 
-      entry = files.fetch("spec/shared_example_consumers_spec.rb")
-      selectors = entry.fetch("examples").fetch("location_rerun_argument")
-      shared_selectors = selectors.select { |selector| selector.include?("shared_example_consumers_spec.rb") }
-      expect(shared_selectors.uniq.size).to be >= 2
-      expect(selectors).not_to include(match(%r{spec/support/shared_examples}))
-
-      entry["runtime_seconds"] = 80.0
-      entry["examples"]["runtime_seconds"] = selectors.map do |selector|
-        if shared_selectors.include?(selector)
-          10.0
-        else
-          1.0
-        end
-      end
-      File.write(runtime_file, JSON.pretty_generate(cache))
-
-      dry_run = run_plur("--rspec-split", "--dry-run", "--debug", "-n", "4", "--color=never", "spec/shared_example_consumers_spec.rb")
-      planned_targets = dry_run.err.scan(%r{spec/shared_example_consumers_spec\.rb(?::\d+)+})
-      expect(planned_targets).not_to be_empty
-
-      shared_selectors.each do |selector|
-        line = selector.split(":").last
-        occurrences = planned_targets.sum { |target| target.split(":").drop(1).count(line) }
-        expect(occurrences).to eq(1)
-      end
+      dry_run = run_plur("--rspec-split", "--dry-run", "-n", "4", "spec/shared_example_consumers_spec.rb")
+      expect(dry_run.err.scan(%r{PLUR_SPLIT='\{"spec/shared_example_consumers_spec\.rb":\[4,}).size).to eq(4)
 
       result = run_in_pty(plur_binary, "--rspec-split", "-n", "4", "--color=never", "spec/shared_example_consumers_spec.rb", chdir: Dir.pwd)
       expect(result.exit_status).to eq(0)
-      expect(result.out).to match(/\A\.\.\.\.\./)
+      expect(result.out).to match(/^\.\.\.\.\./)
       expect(result.out).to include("5 examples, 0 failures")
       expect(result.out).not_to include("with a small sum")
+    end
+  end
+
+  it "fails when workers define different examples in a split file" do
+    tmp_root = ROOT_PATH.join("tmp")
+    FileUtils.mkdir_p(tmp_root)
+
+    Dir.mktmpdir("guard-split-", tmp_root.to_s) do |project|
+      FileUtils.mkdir_p(File.join(project, "spec"))
+      File.write(File.join(project, "spec", "per_worker_spec.rb"), <<~RUBY)
+        RSpec.describe "Per worker" do
+          it("one") { expect(1).to eq(1) }
+          it("two") { expect(2).to eq(2) }
+          it("three") { expect(3).to eq(3) }
+          it("only in worker 2") { expect(4).to eq(4) } if ENV["TEST_ENV_NUMBER"] == "2"
+        end
+      RUBY
+
+      Dir.chdir(project) do
+        run_plur("-n", "2")
+
+        result = run_plur_allowing_errors("--rspec-split", "-n", "2", "--color=never")
+        aggregate_failures do
+          expect(result.exit_status).to eq(1)
+          expect(result.err).to match(/workers loaded different examples from spec\/per_worker_spec\.rb: worker \d loaded [34] \(digest \h+\), worker \d loaded [34]/)
+        end
+      end
+    end
+  end
+
+  it "fails when a split file's examples run more than once" do
+    tmp_root = ROOT_PATH.join("tmp")
+    FileUtils.mkdir_p(tmp_root)
+
+    Dir.mktmpdir("duplicate-split-", tmp_root.to_s) do |project|
+      FileUtils.mkdir_p(File.join(project, "spec"))
+      # Replacing the exclusion filter also removes plur's split filter.
+      File.write(File.join(project, "spec", "replaced_filter_spec.rb"), <<~RUBY)
+        RSpec.configure { |config| config.exclusion_filter = {skip_me: true} }
+
+        RSpec.describe "Replaced filter" do
+          it("one") { expect(1).to eq(1) }
+          it("two") { expect(2).to eq(2) }
+        end
+      RUBY
+
+      Dir.chdir(project) do
+        run_plur("-n", "2")
+
+        result = run_plur_allowing_errors("--rspec-split", "-n", "2", "--color=never")
+        aggregate_failures do
+          expect(result.exit_status).to eq(1)
+          expect(result.err).to match(/example \.\/spec\/replaced_filter_spec\.rb\[1:\d\] ran more than once/)
+        end
+      end
     end
   end
 end
