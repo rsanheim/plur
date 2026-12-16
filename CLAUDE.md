@@ -184,3 +184,7 @@ Keep documentation focused on the **current state** of the project:
 **NEVER** keep old code around for backward compatibility UNLESS explicitly instructed to do so. This includes:
 - No deprecated aliases or wrapper functions, no 'backwards compatibility' comments or code paths
 - No maintaining old method names or interfaces
+
+### Runtime Cache Versions Are Forward Only
+
+A newer plur must read runtime caches written by older plur. An older plur reading a newer cache is not supported: do not test for it, guard against it, or bump `SchemaVersion` because of it. Bump `SchemaVersion` for significant or breaking changes to the JSON structure.
