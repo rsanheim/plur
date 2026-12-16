@@ -3,7 +3,7 @@ version: 2.1
 parameters:
   go_version:
     type: string
-    default: "1.27.4"
+    default: "1.27.5"
   ruby_version:
     type: string
     default: "4.0.10"
@@ -64,7 +64,7 @@ jobs:
 
   test-goreleaser:
     docker:
-      - image: cimg/base:2026.10
+      - image: cimg/base:2026.11
     resource_class: medium
     working_directory: ~/project
     steps:
@@ -106,7 +106,7 @@ jobs:
 
   test-go-race:
     docker:
-      - image: cimg/base:2026.10
+      - image: cimg/base:2026.11
     resource_class: medium
     working_directory: ~/project
     steps:
