@@ -30,7 +30,7 @@ jobs:
       - ruby/install-deps:
           key: "plur-v4"
           include-branch-in-cache-key: false
-          path: /root/bundle
+          path: ../bundle
       - run:
           name: Install shellcheck
           command: apt-get update -qq && apt-get install -y -qq shellcheck
@@ -147,7 +147,7 @@ jobs:
       - ruby/install-deps:
           key: "plur-v4"
           include-branch-in-cache-key: false
-          path: /root/bundle
+          path: ../bundle
       - run:
           name: Install plur globally
           command: bin/rake install
