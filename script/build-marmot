@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage="Usage: script/build-marmot [dev|release]
+
+Build an experimental macOS ARM64 Plur binary in tmp/marmot/.
+Requires Go, Marmot, clang, and Python 3 on PATH. Defaults to release."
+
+if [[ $# -gt 1 ]]; then
+  echo "$usage" >&2
+  exit 2
+fi
+mode=${1:-release}
+case "$mode" in
+  dev) flags=() ;;
+  release) flags=(-release -trimpath) ;;
+  -h|--help) echo "$usage"; exit 0 ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")/.."
+if [[ "$(go env GOHOSTOS)/$(go env GOHOSTARCH)" != darwin/arm64 ]]; then
+  echo "The Marmot assembly adapter requires macOS ARM64." >&2
+  exit 1
+fi
+
+module=github.com/goccy/go-json
+version=v0.12.0
+selected=$(go list -mod=readonly -m -f '{{if not .Replace}}{{.Version}}{{end}}' "$module")
+if [[ "$selected" != "$version" ]]; then
+  echo "The Marmot assembly adapter requires unmodified $module $version." >&2
+  exit 1
+fi
+go mod download "$module@$version"
+source_dir=$(go list -mod=readonly -m -f '{{.Dir}}' "$module")
+includes=$(go env GOROOT)/pkg/include
+
+mkdir -p tmp/marmot
+work=$(mktemp -d tmp/marmot/bridge.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+for package in decoder jsonstring; do
+  GOOS=darwin GOARCH=arm64 go tool asm -I "$includes" -p "$module/internal/$package" \
+    -S -o "$work/$package.go-obj" "$source_dir/internal/$package/scan_arm64.s" > "$work/$package.asm.txt"
+done
+python3 script/marmot-neon-bridge.py "$work" > "$work/neon-bridge.S"
+clang -arch arm64 -c "$work/neon-bridge.S" -o "$work/neon-bridge.o"
+
+# Marmot keys its link cache on MARMOT_LDFLAGS, which contains the path.
+checksum=$(shasum -a 256 "$work/neon-bridge.o")
+object="tmp/marmot/neon-bridge-${checksum%% *}.o"
+mv -f "$work/neon-bridge.o" "$object"
+
+output="tmp/marmot/plur-$mode"
+flags+=(-o "$output" .)
+MARMOT_LDFLAGS="$object${MARMOT_LDFLAGS:+ $MARMOT_LDFLAGS}" marmot build "${flags[@]}"
+printf 'Built %s with %s\n' "$output" "$object"
