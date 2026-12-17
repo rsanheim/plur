@@ -26,9 +26,8 @@ jobs:
           version: << pipeline.parameters.go_version >>
       - go/mod-download-cached
       - go/load-build-cache
-      # The orb prepends the app directory when caching. Keep the path relative
-      # so Bundler and CircleCI both use ~/bundle outside the checkout.
-      - ruby/install-deps: &ruby-deps
+      # Keep installed gems outside the project working directory.
+      - ruby/install-deps:
           key: "plur-v4"
           include-branch-in-cache-key: false
           path: ../bundle
@@ -144,7 +143,11 @@ jobs:
       - run:
           name: Install tmux and sqlite3
           command: apt-get update -qq && apt-get install -y -qq tmux sqlite3
-      - ruby/install-deps: *ruby-deps
+      # Keep installed gems outside the project working directory.
+      - ruby/install-deps:
+          key: "plur-v4"
+          include-branch-in-cache-key: false
+          path: ../bundle
       - run:
           name: Install plur globally
           command: bin/rake install
