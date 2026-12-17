@@ -20,16 +20,16 @@ clone:
       cache_refresh: true
 
 cache:
-  - key: 'plur-runtime-v1-{{ checksum "spec/**/*_spec.rb" }}'
-    restore_keys: ['plur-runtime-v1-']
+  - key: 'plur-runtime-v1-{{ arch }}-{{ checksum ".plur.toml" "tmp/plur-runtime/*.json" }}'
+    restore_keys: ['plur-runtime-v1-{{ arch }}-']
     paths: [tmp/plur-runtime]
-  - key: 'gems-v1-{{ arch }}-{{ checksum ".mise.toml" "Gemfile.lock" "fixtures/projects/*/Gemfile.lock" }}'
+  - key: 'gems-v1-{{ arch }}-{{ checksum "Gemfile.lock" "fixtures/projects/*/Gemfile.lock" }}'
     restore_keys: ['gems-v1-{{ arch }}-']
     paths: [vendor/bundle, vendor/fixture-bundles]
-  - key: 'go-v1-{{ arch }}-{{ checksum ".mise.toml" "go.sum" }}'
+  - key: 'go-v1-{{ arch }}-{{ checksum "go.mod" "go.sum" }}'
     restore_keys: ['go-v1-{{ arch }}-']
     paths: [.cache/go-build, .cache/golangci-lint]
-  - key: 'docs-v1-{{ arch }}-{{ checksum ".mise.toml" "pyproject.toml" }}'
+  - key: 'docs-v1-{{ arch }}-{{ checksum "pyproject.toml" }}'
     restore_keys: ['docs-v1-{{ arch }}-']
     paths: [.cache/uv, .cache/plugin/privacy]
 

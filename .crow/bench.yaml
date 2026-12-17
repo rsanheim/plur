@@ -17,10 +17,10 @@ variables:
   - &plur_image 'registry.shark-tet.ts.net/plur/ci:2026-12-16-17805a2f'
 
 cache:
-  - key: 'bench-gems-v1-{{ arch }}-{{ checksum ".mise.toml" "Gemfile.lock" }}'
+  - key: 'bench-gems-v1-{{ arch }}-{{ checksum "Gemfile.lock" }}'
     restore_keys: ['bench-gems-v1-{{ arch }}-']
     paths: [vendor/bundle]
-  - key: 'bench-go-v1-{{ arch }}-{{ checksum ".mise.toml" "go.sum" }}'
+  - key: 'bench-go-v1-{{ arch }}-{{ checksum "go.mod" "go.sum" }}'
     restore_keys: ['bench-go-v1-{{ arch }}-']
     paths: [.cache/go-build]
 
