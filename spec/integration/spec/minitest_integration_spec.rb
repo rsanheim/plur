@@ -206,6 +206,39 @@ RSpec.describe "Minitest integration" do
     end
   end
 
+  context "worker completion" do
+    it "reports a worker error when a test exits successfully before the suite finishes" do
+      with_fixture_copy(project_dir) do |project|
+        chdir(project) do
+          File.write("test/exit_test.rb", <<~RUBY)
+            require "minitest/autorun"
+
+            class ExitTest < Minitest::Test
+              def test_exit
+                exit! 0
+              end
+            end
+          RUBY
+
+          with_unbundled_env do
+            result = run_plur_allowing_errors("-n", "2", "test/passing_test.rb", "test/exit_test.rb")
+            expect(result.exit_status).to eq(70)
+            expect(result.err).to match(/worker \d+ exited without a Minitest completion report/)
+          end
+        end
+      end
+    end
+
+    it "preserves a successful exit when the reporter is disabled" do
+      chdir(project_dir) do
+        with_unbundled_env do
+          result = run_plur("-n", "1", "test/passing_test.rb", env: {"MT_NO_PLUGINS" => "1"})
+          expect(result.out).to include("5 runs, 6 assertions")
+        end
+      end
+    end
+  end
+
   context "plugin loading" do
     # On minitest 6 (opt-in plugin loading) plur loads only its own plugin.
     # The fixture ships a discoverable minitest/noisy_plugin.rb that a stock

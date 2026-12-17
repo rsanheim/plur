@@ -420,14 +420,21 @@ func (r *Runner) runCommand(workerIdx int, cmd *exec.Cmd, outputChan chan<- Outp
 	exitCode, isExit := processExitCode(err)
 	result.ExitCode = exitCode
 	result.Error = err
-	missingSummary := r.job.Framework.Name == "rspec" && !collector.suiteFinished
+	// Minitest can disable or replace Plur's reporter. Only expect a
+	// completion report from it once it has announced the suite.
+	frameworkName := r.job.Framework.Name
+	expectsSummary := frameworkName == "rspec" || (frameworkName == "minitest" && collector.suiteStarted)
+	missingSummary := expectsSummary && !collector.suiteFinished
 	result.AbnormalExit = missingSummary || exitCode < 0 || (err != nil && !isExit)
 
 	if result.AbnormalExit {
 		result.ExitCode = WorkerErrorExitCode
-		if err != nil {
+		switch {
+		case err != nil:
 			result.Error = fmt.Errorf("worker %d terminated abnormally: %w", workerIdx, err)
-		} else {
+		case frameworkName == "minitest":
+			result.Error = fmt.Errorf("worker %d exited without a Minitest completion report", workerIdx)
+		default:
 			result.Error = fmt.Errorf("worker %d exited without an RSpec completion report", workerIdx)
 		}
 	}

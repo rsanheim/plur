@@ -85,6 +85,9 @@ to Plur in place of Minitest's progress and summary output. Output from tests
 still streams live. On Minitest 6, the worker calls `Minitest.load "plur"`
 to load the plugin.
 
+If the plugin reports that a suite started and the worker exits before the
+plugin reports completion, Plur returns worker error `70`, even on exit `0`.
+
 Setting `MT_NO_PLUGINS=1` disables the plugin. Plur then reports zero results
 and streams Minitest's native output. Exit codes still reflect the suite result.
 
