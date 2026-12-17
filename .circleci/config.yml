@@ -9,7 +9,7 @@ parameters:
     default: "4.0.10"
 
 orbs:
-  ruby: circleci/ruby@2.6.0
+  ruby: circleci/ruby@2.7.1
   go: circleci/go@3.0.4
 
 jobs:
