@@ -74,7 +74,7 @@ jobs:
       - go/mod-download-cached
       - go/load-build-cache
       - go/install-goreleaser:
-          version: "v2.20.6"
+          version: "v2.20.7"
       - run:
           name: Verify GoReleaser installation
           command: goreleaser --version
@@ -136,7 +136,7 @@ jobs:
       - go/mod-download-cached
       - go/load-build-cache
       - go/install-goreleaser:
-          version: "v2.20.6"
+          version: "v2.20.7"
       - run:
           name: Add GOPATH/bin to PATH
           command: echo 'export PATH="$HOME/go/bin:$PATH"' >> "$BASH_ENV"
