@@ -198,6 +198,7 @@ func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) typ
 		ScopedID:              ex.ScopedID,
 		Status:                ex.Status,
 		Duration:              time.Duration(ex.RunTime * float64(time.Second)),
+		FailureLine:           ex.FailureLine,
 	}
 
 	if msgType == "example_pending" {
