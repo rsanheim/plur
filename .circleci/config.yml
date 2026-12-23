@@ -3,14 +3,14 @@ version: 2.1
 parameters:
   go_version:
     type: string
-    default: "1.27.4"
+    default: "1.27.5"
   ruby_version:
     type: string
     default: "4.0.10"
 
 orbs:
-  ruby: circleci/ruby@2.6.0
-  go: circleci/go@3.0.4
+  ruby: circleci/ruby@4.0.1
+  go: circleci/go@4.0.4
 
 jobs:
   build-and-test-go:
@@ -30,7 +30,7 @@ jobs:
       - ruby/install-deps:
           key: "plur-v4"
           include-branch-in-cache-key: false
-          path: /root/bundle
+          path: ../bundle
       - run:
           name: Install shellcheck
           command: apt-get update -qq && apt-get install -y -qq shellcheck
@@ -64,7 +64,7 @@ jobs:
 
   test-goreleaser:
     docker:
-      - image: cimg/base:2026.10
+      - image: cimg/base:2026.11
     resource_class: medium
     working_directory: ~/project
     steps:
@@ -74,7 +74,7 @@ jobs:
       - go/mod-download-cached
       - go/load-build-cache
       - go/install-goreleaser:
-          version: "v2.18.3"
+          version: "v2.20.7"
       - run:
           name: Verify GoReleaser installation
           command: goreleaser --version
@@ -106,7 +106,7 @@ jobs:
 
   test-go-race:
     docker:
-      - image: cimg/base:2026.10
+      - image: cimg/base:2026.11
     resource_class: medium
     working_directory: ~/project
     steps:
@@ -136,7 +136,7 @@ jobs:
       - go/mod-download-cached
       - go/load-build-cache
       - go/install-goreleaser:
-          version: "v2.18.3"
+          version: "v2.20.7"
       - run:
           name: Add GOPATH/bin to PATH
           command: echo 'export PATH="$HOME/go/bin:$PATH"' >> "$BASH_ENV"
@@ -147,7 +147,7 @@ jobs:
       - ruby/install-deps:
           key: "plur-v4"
           include-branch-in-cache-key: false
-          path: /root/bundle
+          path: ../bundle
       - run:
           name: Install plur globally
           command: bin/rake install
