@@ -9,7 +9,7 @@ module PlurHomeHelper
   # We don't want these to leak into any environments for the plur under test.
   OUTER_PLUR_ENV = %w[
     PLUR_HOME PLUR_CONFIG_FILE PLUR_DEBUG PLUR_WORKERS PARALLEL_TEST_PROCESSORS TEST_ENV_NUMBER
-    PARALLEL_TEST_GROUPS NO_COLOR PLUR_COLOR PLUR_FORMATTER PLUR_DEV_PROFILE
+    PARALLEL_TEST_GROUPS NO_COLOR PLUR_COLOR PLUR_FORMATTER PLUR_DEV_PROFILE PLUR_SPLIT
   ].freeze
 
   # Every example runs inside its own isolated HOME dir to avoid global state pollution
@@ -25,10 +25,10 @@ module PlurHomeHelper
   end
 
   # Bundler's version resets ENV to its load-time snapshot, which brings back
-  # the real HOME. Only usable inside an example.
+  # the real HOME and outer plur settings. Only usable inside an example.
   def with_unbundled_env
     Bundler.with_unbundled_env do
-      ENV["HOME"] = @isolated_home.to_s
+      isolate_env(@isolated_home.to_s)
       yield
     end
   end

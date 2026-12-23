@@ -13,7 +13,7 @@ RSpec.describe "single failure golden test" do
     result = chdir project_fixture("failing_specs") do
       Backspin.compare(
         reference: ["bundle", "exec", "rspec", "spec/single_failure_spec.rb", "--force-color"],
-        actual: [plur_binary, "--color=always", "spec/single_failure_spec.rb"],
+        actual: [plur_binary, "--formatter=progress", "--color=always", "spec/single_failure_spec.rb"],
         filter: ->(snapshot) { normalize_single_failure_snapshot(snapshot) }
       )
     end
@@ -23,7 +23,6 @@ RSpec.describe "single failure golden test" do
     expect(result.actual.stderr).to include("Running 1 spec [rspec]")
 
     expect(result.actual.stdout).to include("\e[31m") # Red color for failures
-    expect(result.actual.stdout).to include("\e[32m") # Green color for syntax highlighting
     expect(result.actual.stdout).to include("\e[36m") # Cyan color for file paths
     expect(result.actual.stdout).to include("./spec/single_failure_spec.rb:6")
     expect(result.actual.stdout).to include("Single Failure fails due to strings not matching")

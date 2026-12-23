@@ -23,6 +23,24 @@ RSpec.describe "Plur --rspec-trace flag" do
       end
     end
 
+    it "keeps live rerun commands separate from traced puts and print output" do
+      Dir.mktmpdir("trace-failure-", ROOT_PATH.join("tmp")) do |dir|
+        File.write(File.join(dir, "trace_spec.rb"), <<~RUBY)
+          RSpec.describe "Trace" do
+            it("puts") { puts "line"; raise "boom" }
+            it("print") { print "partial"; raise "boom" }
+          end
+        RUBY
+
+        result = run_plur_allowing_errors("-C", dir, "--rspec-trace", "-f", "summary", "--color=never", "trace_spec.rb")
+        live = result.out.partition("Failures:").first
+        expect(live).to include("[trace_spec.rb]: line\nrspec ./trace_spec.rb:2 # Trace puts")
+        expect(live).to include("[trace_spec.rb]: partial\nrspec ./trace_spec.rb:3 # Trace print")
+        expect(result.out).not_to include("PLUR_JSON:")
+        expect(result.exit_status).to eq(1)
+      end
+    end
+
     it "adds newline before traced output for visual separation" do
       Dir.mktmpdir do |tmpdir|
         spec_file = File.join(tmpdir, "newline_spec.rb")

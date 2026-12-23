@@ -18,7 +18,9 @@ RSpec.describe "RSpec rerun commands" do
 
       stock_reruns = stock.lines.grep(/^rspec /)
       expect(stock_reruns).to contain_exactly(a_string_including("repeated_spec.rb[1:1]"))
-      expect(result.out.lines.grep(/^rspec /)).to eq(stock_reruns)
+      live, _, results = result.out.partition("Failures:")
+      expect(live.lines.grep(/^rspec /)).to eq(stock_reruns)
+      expect(results.lines.grep(/^rspec /)).to eq(stock_reruns)
     end
   end
 end

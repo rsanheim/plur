@@ -85,20 +85,24 @@ func (p *outputParser) FormatSummary(suite *types.SuiteNotification, totalExampl
 }
 
 const jsonPrefix string = "PLUR_JSON:"
-const jsonPrefixLen int = len(jsonPrefix)
 
 // ParseLine parses a single line of RSpec output from our Ruby based Plur::JsonRowsFormatter
 // See framework/rspec/formatter.rb for the formatter implementation.
 func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 	notifications := []types.TestNotification{}
 
-	// Check if it's a JSON line
-	if strings.HasPrefix(line, jsonPrefix) {
-		jsonStr := line[jsonPrefixLen:]
-
+	if prefix, jsonStr, found := strings.Cut(line, jsonPrefix); found {
 		var msg StreamingMessage
 		if err := json.Unmarshal([]byte(jsonStr), &msg); err != nil {
 			return nil, false
+		}
+
+		// A test can print without a newline before the formatter writes its row.
+		if prefix != "" {
+			notifications = append(notifications, types.OutputNotification{
+				Event:   types.TestStdout,
+				Content: prefix,
+			})
 		}
 
 		switch msg.Type {
@@ -115,6 +119,7 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 					Event:     types.SuiteStarted,
 					TestCount: msg.Summary.Count,
 					LoadTime:  time.Duration(msg.Summary.LoadTime * float64(time.Second)),
+					SplitIDs:  msg.Summary.Split,
 				})
 			}
 		case "group_started":
@@ -163,8 +168,8 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 }
 
 // parseStreamExample converts a StreamExample to a TestCaseNotification.
-// Prefers RSpec's canonical example.id as TestID when available so the runtime
-// tracker can key per-example data by a stable identifier.
+// Prefers RSpec's canonical example.id as TestID when available; the
+// --rspec-split guard uses it to detect examples that ran more than once.
 func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) types.TestNotification {
 	testID := ex.ID
 	if testID == "" {
@@ -197,6 +202,7 @@ func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) typ
 		ScopedID:              ex.ScopedID,
 		Status:                ex.Status,
 		Duration:              time.Duration(ex.RunTime * float64(time.Second)),
+		FailureLine:           ex.FailureLine,
 	}
 
 	if msgType == "example_pending" {

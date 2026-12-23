@@ -31,6 +31,7 @@ type TestCaseNotification struct {
 	LineNumber      int
 	Status          string // Original status from framework
 	Duration        time.Duration
+	FailureLine     string // Framework-formatted identity for live failure output
 
 	// RSpec-specific identifiers (empty for other frameworks)
 	AbsoluteFilePath      string // file_path metadata.absolute_file_path
@@ -53,6 +54,13 @@ type SuiteNotification struct {
 	PendingCount   int
 	LoadTime       time.Duration
 	Duration       time.Duration
+	SplitIDs       map[string]SplitIDs // RSpec only: ids loaded per --rspec-split file, from suite start
+}
+
+// SplitIDs summarizes the example ids a worker loaded from one split file.
+type SplitIDs struct {
+	Count  int    `json:"count"`
+	Digest string `json:"digest"`
 }
 
 func (n SuiteNotification) GetEvent() TestEvent { return n.Event }
