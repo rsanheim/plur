@@ -2,23 +2,17 @@
 
 ## build-marmot
 
-Builds an experimental Plur binary on macOS ARM64 using Marmot. It uses the
-same Go module and JSON code as the standard build.
+Builds an experimental Plur binary with [Marmot](https://github.com/Gaurav-Gosain/marmot),
+from the same source and Go module as the standard build.
 
 ```bash
 script/build-marmot
 script/build-marmot dev
 ```
 
-Have Go, Marmot, Clang, and Python 3 on `PATH`. The default release build
-writes `tmp/marmot/plur-release` and keeps file and line tracebacks. The dev
-build writes `tmp/marmot/plur-dev`.
-
-The script uses the Go assembler on the two NEON scanners in the pinned
-`goccy/go-json` dependency. It wraps those instructions in a native object
-that adapts ARM64 calls from Marmot to Go's stack-based assembly calling
-convention. Marmot links the object through `MARMOT_LDFLAGS`. The adapter
-is specific to macOS ARM64 and the assembly shipped in `go-json` v0.12.0.
+Have Go and Marmot v0.2.0 or newer on `PATH`. The default release build writes
+`tmp/marmot/plur-release` and keeps file and line tracebacks. The dev build
+writes `tmp/marmot/plur-dev`.
 
 To compare compilers, build the Go binary from the same checkout. In a local
 copy of the benchmark manifest, give a project two named commands with absolute
