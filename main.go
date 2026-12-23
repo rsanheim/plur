@@ -21,6 +21,7 @@ import (
 	"github.com/rsanheim/plur/internal/railsinit"
 	"github.com/rsanheim/plur/internal/runner"
 	"github.com/rsanheim/plur/internal/runtime"
+	"github.com/rsanheim/plur/internal/selfupdate"
 	"github.com/rsanheim/plur/internal/term"
 	"github.com/rsanheim/plur/internal/watch"
 )
@@ -89,6 +90,14 @@ func (r *RailsInitCmd) Run(parent *PlurCLI) error {
 	return railsinit.Run(parent.globalConfig)
 }
 
+type UpdateCmd struct {
+	Check bool `help:"Check for a newer release without installing it"`
+}
+
+func (u *UpdateCmd) Run(parent *PlurCLI) error {
+	return selfupdate.Run(u.Check || parent.DryRun)
+}
+
 type VersionCmd struct{}
 
 func (v *VersionCmd) Run() error {
@@ -107,6 +116,7 @@ type PlurCLI struct {
 	Rails      RailsCmd     `cmd:"" name:"rails" group:"advanced" help:"Run a Rails command once per worker"`
 	Rake       RakeCmd      `cmd:"" name:"rake" group:"advanced" help:"Run a Rake task once per worker"`
 	RailsInit  RailsInitCmd `cmd:"" name:"rails:init" group:"advanced" help:"Configure a Rails project for parallel testing"`
+	SelfUpdate UpdateCmd    `cmd:"" group:"advanced" help:"Update a standalone Plur installation using curl"`
 	VersionCmd VersionCmd   `cmd:"" name:"version" group:"advanced" help:"Show version information"`
 	Watch      WatchCmd     `cmd:"" help:"Watch for file changes and run tests automatically"`
 

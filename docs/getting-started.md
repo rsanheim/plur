@@ -45,6 +45,15 @@ Available platforms:
 * Linux ARM64
 * Windows x86_64 (experimental)
 
+## Updating Plur
+
+For standalone stable releases on macOS and Linux, run `plur self-update` to install the latest
+stable release. Plur uses `curl` to download the archive, verifies its SHA-256 digest and replaces
+the executable you ran. Use `plur self-update --check` or `--dry-run` to check without installing.
+
+For Homebrew, run `brew upgrade rsanheim/tap/plur`. If another package manager controls your
+installation, update through that manager. Windows supports `--check` and manual downloads.
+
 ## Verify
 
 ```bash
