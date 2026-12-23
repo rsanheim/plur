@@ -510,6 +510,9 @@ func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutpu
 			// Raw stdout from tests (puts/pp output)
 			if traceOutput && msg.CurrentFile != "" {
 				fmt.Fprintf(os.Stdout, "\n[%s]: %s", msg.CurrentFile, msg.Content)
+				if !progress {
+					fmt.Fprintln(os.Stdout)
+				}
 			} else {
 				fmt.Fprintln(os.Stdout, msg.Content)
 			}

@@ -85,20 +85,24 @@ func (p *outputParser) FormatSummary(suite *types.SuiteNotification, totalExampl
 }
 
 const jsonPrefix string = "PLUR_JSON:"
-const jsonPrefixLen int = len(jsonPrefix)
 
 // ParseLine parses a single line of RSpec output from our Ruby based Plur::JsonRowsFormatter
 // See framework/rspec/formatter.rb for the formatter implementation.
 func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 	notifications := []types.TestNotification{}
 
-	// Check if it's a JSON line
-	if strings.HasPrefix(line, jsonPrefix) {
-		jsonStr := line[jsonPrefixLen:]
-
+	if prefix, jsonStr, found := strings.Cut(line, jsonPrefix); found {
 		var msg StreamingMessage
 		if err := json.Unmarshal([]byte(jsonStr), &msg); err != nil {
 			return nil, false
+		}
+
+		// A test can print without a newline before the formatter writes its row.
+		if prefix != "" {
+			notifications = append(notifications, types.OutputNotification{
+				Event:   types.TestStdout,
+				Content: prefix,
+			})
 		}
 
 		switch msg.Type {
