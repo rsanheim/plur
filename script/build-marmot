@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage="Usage: script/build-marmot [dev|release]
+
+Build an experimental Plur binary with Marmot in tmp/marmot/.
+Requires Go and Marmot v0.2.0 or newer on PATH. Defaults to release."
+
+if [[ $# -gt 1 ]]; then
+  echo "$usage" >&2
+  exit 2
+fi
+mode=${1:-release}
+case "$mode" in
+  dev) flags=() ;;
+  release) flags=(-release -trimpath) ;;
+  -h|--help) echo "$usage"; exit 0 ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")/.."
+
+# Marmot runs the go command with its own GOROOT. The mise shim for go resets
+# GOROOT, which breaks the build, so put the real go first on PATH.
+goroot=$(go env GOROOT)
+export PATH="$goroot/bin:$PATH"
+
+output="tmp/marmot/plur-$mode"
+marmot build "${flags[@]}" -o "$output" .
+echo "Built $output"
