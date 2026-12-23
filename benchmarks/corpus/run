@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+manifest="$root/benchmarks/corpus.yml"
+assets="$root/benchmarks"
+build_only=false
+cold=false
+operation=run
+report=matrix
+report_file=matrix.json
+out="$root/tmp/corpus/results"
+
+while (($#)); do
+  case "$1" in
+    --provision-only) operation=provision; report=provision-report; report_file=provisioning.json; shift ;;
+    --build-only) build_only=true; shift ;;
+    --cold) cold=true; shift ;;
+    --manifest) manifest="${2:?missing manifest path}"; shift 2 ;;
+    --out) out="${2:?missing output directory}"; shift 2 ;;
+    --help|-h)
+      printf '%s\n' 'Usage: script/bench-suite --corpus [--manifest FILE] [--out DIRECTORY] [--build-only | --provision-only] [--cold] [PROJECT ...]'
+      exit 0
+      ;;
+    --) shift; break ;;
+    -*) printf 'Unknown option %s\n' "$1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+if "$build_only" && [[ "$operation" == provision ]]; then
+  printf '%s\n' '--build-only and --provision-only are mutually exclusive' >&2
+  exit 2
+fi
+
+if ! "$build_only"; then
+  [[ -f "$manifest" ]] || { printf 'Missing manifest %s\n' "$manifest" >&2; exit 2; }
+  [[ -f "$assets/corpus-runner.rb" ]] || { printf 'Missing coordinator %s/corpus-runner.rb\n' "$assets" >&2; exit 2; }
+fi
+command -v docker >/dev/null || { printf 'docker is required\n' >&2; exit 2; }
+
+CORPUS_MANIFEST="$(cd "$(dirname "$manifest")" && pwd)/$(basename "$manifest")"
+CORPUS_ASSETS="$(cd "$assets" && pwd)"
+CORPUS_UID="$(id -u)"
+CORPUS_GID="$(id -g)"
+CORPUS_HOST_NAME="$(hostname -s)"
+CORPUS_HOST_OS="$(uname -s)"
+CORPUS_HOST_ARCH="$(uname -m)"
+CORPUS_RUNTIME="$(docker version --format '{{.Server.Version}}')"
+export CORPUS_MANIFEST CORPUS_ASSETS CORPUS_UID CORPUS_GID CORPUS_HOST_NAME CORPUS_HOST_OS CORPUS_HOST_ARCH CORPUS_RUNTIME
+
+mkdir -p "$out" "$root/tmp"
+out="$(cd "$out" && pwd)"
+evidence="$(mktemp -d "$out/$(date -u +%Y%m%dT%H%M%S)-XXXXXX")"
+stage="$(mktemp -d "$root/tmp/corpus-build-XXXXXX")"
+CORPUS_RUN_ID="$(basename "$evidence" | tr '[:upper:]' '[:lower:]')"
+export CORPUS_RUN_ID
+export CORPUS_IMAGE="plur-corpus:$CORPUS_RUN_ID"
+export CORPUS_CONTROL_EVIDENCE="$evidence"
+export CORPUS_PROJECT_CHECKOUT="$stage" CORPUS_PROJECT_EVIDENCE="$stage"
+export CORPUS_CONTAINER_CHECKOUT=/workspace/checkout
+export CORPUS_MISE_VOLUME=unused CORPUS_BUNDLE_VOLUME=unused CORPUS_EXTERNAL_VOLUMES=true
+
+compose=(docker compose -f "$stage/compose.yaml")
+active=()
+project_down=(down)
+app_run=(run --no-deps)
+external_volumes=true
+if "$cold"; then
+  external_volumes=false
+  project_down+=(--volumes --remove-orphans)
+else
+  app_run+=(--rm)
+fi
+app_run+=(-T)
+project_started=false
+control_started=false
+image_built=false
+cleanup() {
+  if "$project_started"; then
+    "${active[@]}" "${project_down[@]}" || true
+  fi
+  if "$control_started"; then
+    "${control[@]}" down || true
+  fi
+  if "$image_built"; then
+    docker image rm "$CORPUS_IMAGE" >/dev/null || true
+  fi
+  if [[ -d "$stage" ]]; then rm -r -- "$stage"; fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# The build context contains Go inputs and the Containerfile. Evidence, manifests,
+# patches, project checkouts and the repository's Git metadata stay on the host.
+cp "$root"/go.mod "$root"/go.sum "$root"/*.go "$here/corpus.Containerfile" "$stage/"
+cp -R "$root/internal" "$stage/"
+printf 'Evidence directory %s\n' "$evidence"
+CORPUS_PLUR_REV="$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
+export CORPUS_PLUR_REV
+docker build --build-arg "PLUR_REV=$CORPUS_PLUR_REV" --tag "$CORPUS_IMAGE" --file "$stage/corpus.Containerfile" "$stage" >"$evidence/image-build.log" 2>&1 ||
+  { printf 'Image build failed. See %s/image-build.log\n' "$evidence" >&2; exit 1; }
+image_built=true
+CORPUS_IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$CORPUS_IMAGE")"
+CORPUS_IMAGE_ARCH="$(docker image inspect --format '{{.Architecture}}' "$CORPUS_IMAGE")"
+export CORPUS_IMAGE_ID CORPUS_IMAGE_ARCH
+printf '%s\n' "$CORPUS_IMAGE_ID" >"$evidence/image-id.txt"
+if "$build_only"; then
+  docker run --rm --network none "$CORPUS_IMAGE" /opt/plur/bin/plur --version | tee "$evidence/plur-version.txt"
+  exit 0
+fi
+
+# Pin inputs for the entire run so edits in the checkout cannot mix recipes.
+cp "$here/compose.yaml" "$here/compose.localhost.yaml" "$stage/"
+mkdir "$stage/assets"
+cp -R "$assets/." "$stage/assets/"
+cp "$manifest" "$evidence/manifest.yml"
+export CORPUS_ASSETS="$stage/assets" CORPUS_MANIFEST="$evidence/manifest.yml"
+control=("${compose[@]}" -p "corpus-$CORPUS_RUN_ID-meta")
+control_started=true
+"${control[@]}" run --no-deps --rm -T control list "$@" >"$evidence/projects.txt"
+if [[ ! -s "$evidence/projects.txt" ]]; then
+  printf 'The coordinator selected no projects\n' >&2
+  exit 1
+fi
+
+selected=()
+while IFS= read -r project; do
+  if [[ ! "$project" =~ ^[a-z0-9][a-z0-9-]*$ || -e "$evidence/$project" ]]; then
+    printf 'Invalid or duplicate project name %s\n' "$project" >&2
+    exit 1
+  fi
+  selected+=("$project")
+  mkdir "$evidence/$project" "$evidence/$project/checkout"
+done <"$evidence/projects.txt"
+
+for project in "${selected[@]}"; do
+  printf 'Running %s\n' "$project"
+  export CORPUS_PROJECT_EVIDENCE="$evidence/$project"
+  export CORPUS_PROJECT_CHECKOUT="$CORPUS_PROJECT_EVIDENCE/checkout"
+  export CORPUS_CONTAINER_CHECKOUT="/workspace/$project"
+  export CORPUS_MISE_VOLUME="plur-corpus-mise-$CORPUS_IMAGE_ARCH-$project"
+  export CORPUS_BUNDLE_VOLUME="plur-corpus-bundle-$CORPUS_IMAGE_ARCH-$project"
+  if "$cold"; then
+    CORPUS_MISE_VOLUME="$CORPUS_MISE_VOLUME-$CORPUS_RUN_ID"
+    CORPUS_BUNDLE_VOLUME="$CORPUS_BUNDLE_VOLUME-$CORPUS_RUN_ID"
+  fi
+  options_file="$CORPUS_PROJECT_EVIDENCE/container-options.txt"
+  if ! "${control[@]}" run --no-deps --rm -T control container-options "$project" >"$options_file"; then
+    printf 'Could not resolve container options\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    continue
+  fi
+  { IFS= read -r localhost_service; IFS= read -r block_reason; } <"$options_file"
+  if [[ -n "$block_reason" ]]; then
+    if ! "${control[@]}" run --no-deps --rm -T -e "CORPUS_EVIDENCE=/evidence/$project" control "$operation" "$project" ||
+        [[ ! -f "$CORPUS_PROJECT_EVIDENCE/result.json" ]]; then
+      printf 'Could not record blocked result\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    fi
+    continue
+  fi
+  services_file="$CORPUS_PROJECT_EVIDENCE/services.txt"
+  if ! "${control[@]}" run --no-deps --rm -T control services "$project" >"$services_file"; then
+    printf 'Could not resolve Compose services\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    continue
+  fi
+
+  printf '%s' "$localhost_service" >"$CORPUS_PROJECT_EVIDENCE/localhost-service.txt"
+  project_compose=(env "CORPUS_EXTERNAL_VOLUMES=$external_volumes" "CORPUS_LOCALHOST_SERVICE=$localhost_service" "${compose[@]}")
+  if [[ -n "$localhost_service" ]]; then
+    project_compose+=(-f "$stage/compose.localhost.yaml")
+  fi
+  project_compose+=(-p "corpus-$CORPUS_RUN_ID-app-$project")
+  services=()
+  service_count=0
+  while IFS= read -r service; do
+    case "$service" in
+      postgres|pgvector|redis|mysql|search|opensearch2|elasticsearch|dynamodb|minio) services+=("$service"); project_compose+=(--profile "$service"); service_count=$((service_count + 1)) ;;
+      *) printf 'Unsupported Compose service %s\n' "$service" >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"; break ;;
+    esac
+  done <"$services_file"
+  [[ ! -f "$CORPUS_PROJECT_EVIDENCE/bridge-error.txt" ]] || continue
+
+  if ! "$cold" &&
+      { ! docker volume create "$CORPUS_MISE_VOLUME" >"$CORPUS_PROJECT_EVIDENCE/volumes.log" 2>&1 ||
+        ! docker volume create "$CORPUS_BUNDLE_VOLUME" >>"$CORPUS_PROJECT_EVIDENCE/volumes.log" 2>&1; }; then
+    printf 'Could not create project caches. See volumes.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    continue
+  fi
+
+  active=("${project_compose[@]}")
+  project_started=true
+  if ((service_count)) && ! "${active[@]}" up --detach --wait "${services[@]}" >"$CORPUS_PROJECT_EVIDENCE/services.log" 2>&1; then
+    printf 'Compose service startup failed. See services.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+  else
+    if ((service_count)); then
+      service_images="$CORPUS_PROJECT_EVIDENCE/service-images.tsv"
+      if (
+        for service in "${services[@]}"; do
+          if ! container=$("${active[@]}" ps --quiet "$service") || [[ -z "$container" || "$container" == *$'\n'* ]]; then
+            printf 'Expected exactly one running container for %s\n' "$service" >&2
+            exit 1
+          fi
+          if ! identity=$(docker inspect --type container --format '{{if .State.Running}}{{printf "%s\t%s\t%s" (index .Config.Labels "com.docker.compose.service") .Config.Image .Image}}{{end}}' \
+              "$container") || [[ -z "$identity" ]]; then
+            printf 'Could not inspect running service %s\n' "$service" >&2
+            exit 1
+          fi
+          printf '%s\n' "$identity"
+        done
+      ) >"$service_images.pending" 2>>"$CORPUS_PROJECT_EVIDENCE/services.log"; then
+        mv "$service_images.pending" "$service_images"
+      else
+        if [[ -e "$service_images.pending" ]]; then rm -- "$service_images.pending"; fi
+      fi
+    fi
+    if ! "${active[@]}" "${app_run[@]}" app "$operation" "$project" >"$CORPUS_PROJECT_EVIDENCE/coordinator.log" 2>&1; then
+      printf 'Coordinator failed. See coordinator.log\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    elif [[ ! -f "$CORPUS_PROJECT_EVIDENCE/result.json" ]]; then
+      printf 'Coordinator did not produce result.json\n' >"$CORPUS_PROJECT_EVIDENCE/bridge-error.txt"
+    fi
+  fi
+  "${active[@]}" "${project_down[@]}" >"$CORPUS_PROJECT_EVIDENCE/cleanup.log" 2>&1
+  project_started=false
+done
+
+"${control[@]}" run --no-deps --rm -T control "$report" "${selected[@]}"
+[[ -f "$evidence/$report_file" ]]

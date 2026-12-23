@@ -1,0 +1,23 @@
+--- a/config/database.yml.sample
++++ b/config/database.yml.sample
+@@ -23,16 +23,16 @@
+ test:
+   primary:
+     <<: *sqlite3
+-    database: db/test/primary.sqlite3
++    database: db/test/primary<%= ENV["TEST_ENV_NUMBER"] %>.sqlite3
+   cache:
+     <<: *sqlite3
+-    database: db/test/cache.sqlite3
++    database: db/test/cache<%= ENV["TEST_ENV_NUMBER"] %>.sqlite3
+     migrations_paths: db/test/cache_migrate
+   queue:
+     <<: *sqlite3
+-    database: db/test/queue.sqlite3
++    database: db/test/queue<%= ENV["TEST_ENV_NUMBER"] %>.sqlite3
+     migrations_paths: db/test/queue_migrate
+   rack_attack:
+     <<: *sqlite3
+-    database: db/test/rack_attack.sqlite3
++    database: db/test/rack_attack<%= ENV["TEST_ENV_NUMBER"] %>.sqlite3
+     migrations_paths: db/test/rack_attack_migrate

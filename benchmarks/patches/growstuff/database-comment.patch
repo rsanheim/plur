@@ -1,0 +1,30 @@
+--- a/config/database.yml
++++ b/config/database.yml
+@@ -5,5 +5,5 @@
+   password: postgres
+   host: localhost
+   variables:
+-    # Crop search (SearchCrops) relies on this threshold for the <% operator.
++    # Crop search (SearchCrops) uses this threshold for word-similarity matching.
+     pg_trgm.word_similarity_threshold: 0.35
+@@ -15,5 +15,5 @@
+   password: postgres
+   host: localhost
+   variables:
+-    # Crop search (SearchCrops) relies on this threshold for the <% operator.
++    # Crop search (SearchCrops) uses this threshold for word-similarity matching.
+     pg_trgm.word_similarity_threshold: 0.35
+@@ -27,5 +27,5 @@
+   host: localhost
+   password: thisisnottherealpassword
+   variables:
+-    # Crop search (SearchCrops) relies on this threshold for the <% operator.
++    # Crop search (SearchCrops) uses this threshold for word-similarity matching.
+     pg_trgm.word_similarity_threshold: 0.35
+@@ -39,5 +39,5 @@
+   host: localhost
+   password: thisisnottherealpassword
+   variables:
+-    # Crop search (SearchCrops) relies on this threshold for the <% operator.
++    # Crop search (SearchCrops) uses this threshold for word-similarity matching.
+     pg_trgm.word_similarity_threshold: 0.35

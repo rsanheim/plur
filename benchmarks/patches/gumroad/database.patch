@@ -1,0 +1,11 @@
+--- a/config/database.yml
++++ b/config/database.yml
+@@ -44,7 +44,7 @@
+     roles share the fixture transaction's connection. That is exactly why row
+     assertions cannot tell you which role a query would have used in production. %>
+ <% replicas_enabled = ENV["USE_DB_WORKER_REPLICAS"] == "true" %>
+-<% test_database = ENV.fetch("TEST_DATABASE_NAME", "gumroad_test") %>
++<% test_database = ENV.fetch("TEST_DATABASE_NAME", "gumroad_test") + ENV.fetch("TEST_ENV_NUMBER", "") %>
+ <% if replicas_enabled %>
+ development:
+   primary:

@@ -1,0 +1,9 @@
+--- a/spec/support/elasticsearch.rb
++++ b/spec/support/elasticsearch.rb
+@@ -74,5 +74,5 @@
+     # Ensure indices are ready: same settings, same mapping, zero documents
+     models = [Link, Purchase, Installment, ConfirmedFollowerEvent, ProductPageView, AudienceMember]
+     models.each do |model|
+-      model.index_name("#{model.name.parameterize}-test")
++      model.index_name("#{model.name.parameterize}-test#{ENV["TEST_ENV_NUMBER"]}")
+     end

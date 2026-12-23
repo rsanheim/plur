@@ -1,0 +1,13 @@
+# Rails's nested test executor normally isolates Searchkick indices by worker.
+# Plur supplies TEST_ENV_NUMBER while the Rails executor is limited to one worker.
+diff --git a/config/initializers/elasticsearch.rb b/config/initializers/elasticsearch.rb
+--- a/config/initializers/elasticsearch.rb
++++ b/config/initializers/elasticsearch.rb
+@@ -4,3 +4,6 @@
+ require 'opensearch-dsl'
+-
++
++worker = ENV["TEST_ENV_NUMBER"].presence
++Searchkick.index_suffix = "_plur_#{worker}" if Rails.env.test? && worker
++
+ options = {}
