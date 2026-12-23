@@ -105,8 +105,6 @@ Keep git operations simple:
 * Don't squash commits unnecessarily - commit history is useful
 
 ### PR Checks
-* CodSpeed is a non-required check - ignore a failing CodSpeed when deciding whether a PR can merge. Its WallTime benchmarks swing with GitHub runner hardware.
-* In CodSpeed's repository Settings, enable **Informational Status Checks on Failure** to report performance regressions without a failed analysis check. This setting lives in CodSpeed, not workflow YAML, and applies to all regressions. Benchmark execution failures should still fail the GitHub Actions job. See [CodSpeed customization](https://codspeed.io/docs/features/customization#informational-status-check-on-failure).
 * To retrigger CI on a PR, push an empty commit (`git commit --allow-empty -m "kick ci"`).
 
 ## Testing from Outside-In
@@ -186,3 +184,7 @@ Keep documentation focused on the **current state** of the project:
 **NEVER** keep old code around for backward compatibility UNLESS explicitly instructed to do so. This includes:
 - No deprecated aliases or wrapper functions, no 'backwards compatibility' comments or code paths
 - No maintaining old method names or interfaces
+
+### Runtime Cache Versions Are Forward Only
+
+A newer plur must read runtime caches written by older plur. An older plur reading a newer cache is not supported: do not test for it, guard against it, or bump `SchemaVersion` because of it. Bump `SchemaVersion` for significant or breaking changes to the JSON structure.

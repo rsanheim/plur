@@ -1,13 +1,13 @@
 [tools]
 ruby = "4.0.10"
-go = "1.27.4"
-python = "3.15.1"
-uv = "0.13.5"
-goreleaser = "2.18.3"
-golangci-lint = "2.14.0"
+go = "1.27.5"
+python = "3.15.3"
+uv = "0.14.0"
+goreleaser = "2.20.7"
+golangci-lint = "2.16.0"
 shellcheck = "latest"
 "go:golang.org/x/vuln/cmd/govulncheck" = "latest"
-"go:golang.org/x/perf/cmd/benchstat" = "0.0.0-20261009192801-be2c69fb417e"
+"go:golang.org/x/perf/cmd/benchstat" = "v0.0.0-20261209194708-331cfee220ce"
 
 [env]
 # Ruby tooling or Finder can create vendor/; Go dependencies use go.mod.

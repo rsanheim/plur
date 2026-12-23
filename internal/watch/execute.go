@@ -8,13 +8,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rsanheim/plur/internal/framework"
 	"github.com/rsanheim/plur/internal/logger"
 )
 
 // Execution and display share this path so Plur prints exactly what it runs.
 // Job.Env wins over inherited variables. Job.Cmd must be non-empty.
 func (r JobRun) Command(cwd string) *exec.Cmd {
-	argv := append(slices.Clone(r.Job.Cmd), r.Targets.Values()...)
+	argv := slices.Clone(r.Job.Cmd)
+	if r.Job.Framework.TargetMode == framework.TargetModeRubyRequire && r.Targets.Len() > 0 {
+		// Pass paths as arguments and consume them before Minitest parses ARGV.
+		argv = append(argv, "-e", `ARGV.shift(ARGV.length).each { |file| require File.expand_path(file) }`, "--")
+	}
+	argv = append(argv, r.Targets.Values()...)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
 	cmd.Env = append(os.Environ(), r.Job.Env...)

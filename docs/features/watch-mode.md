@@ -32,6 +32,9 @@ For an RSpec project, the default watch mappings monitor:
 Minitest projects use corresponding `test/**/*_test.rb` mappings. Go projects
 map Go source changes to package test commands.
 
+Press Enter to run all tests for the selected job. For Minitest, Plur discovers
+files on each run using the job's target and exclude patterns.
+
 Default watch mappings do not include helper files such as
 `spec/spec_helper.rb` or `spec/rails_helper.rb`. Add a project-specific
 `[[watch]]` rule if helper changes should run tests.
