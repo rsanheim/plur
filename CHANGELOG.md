@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* `--rspec-split` now balances the parts of a split file by time, using timings from its last split run. A file with no recorded runtime is split across workers that would otherwise sit idle. [#249](https://github.com/rsanheim/plur/pull/249)
+
 ## v0.83.0 - 2026-12-12
 
 * Build Plur with [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5) for security fixes in JSON, MIME, multipart form, and HTTP handling.

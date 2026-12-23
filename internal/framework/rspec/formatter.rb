@@ -4,9 +4,10 @@ require "json"
 require "zlib"
 
 module Plur
-  # PLUR_SPLIT maps a spec file to [chunk count, this worker's chunk indexes],
-  # e.g. {"spec/slow_spec.rb": [3, [0, 2]]}. Every worker loads the whole file
-  # and hashes the same scoped ids, so each example runs in exactly one chunk.
+  # PLUR_SPLIT maps a spec file to [bucket count, this worker's buckets],
+  # e.g. {"spec/slow_spec.rb": [64, [0, 2, 5]]}. Every worker loads the whole
+  # file and hashes the same scoped ids, so each example runs in exactly one
+  # worker.
   # Keys match rerun_file_path, so shared examples split with the spec that
   # includes them. SPLIT_IDS holds the ids seen per split file, for plur's guard.
   unless const_defined?(:SPLIT_IDS, false)

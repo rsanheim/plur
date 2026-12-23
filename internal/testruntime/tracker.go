@@ -1,6 +1,7 @@
 package testruntime
 
 import (
+	"hash/crc32"
 	"os"
 	"strconv"
 	"strings"
@@ -13,7 +14,9 @@ import (
 // RuntimeTracker collects timings after workers finish; no mutex is needed.
 type RuntimeTracker struct {
 	cache        *Cache
-	fileRuntimes map[string]float64 // collected this run, by project-relative file path
+	fileRuntimes map[string]float64   // collected this run, by project-relative file path
+	splitSeconds map[string][]float64 // collected this run, per file and hash bucket
+	split        map[string]bool      // files split this run
 	runtimeFile  string
 	cwd          string
 }
@@ -28,6 +31,8 @@ func NewRuntimeTracker(runtimeDir string) (*RuntimeTracker, error) {
 	return &RuntimeTracker{
 		cache:        LoadCache(runtimeFile),
 		fileRuntimes: make(map[string]float64),
+		splitSeconds: make(map[string][]float64),
+		split:        make(map[string]bool),
 		runtimeFile:  runtimeFile,
 		cwd:          cwd,
 	}, nil
@@ -67,14 +72,66 @@ func owningFile(n types.TestCaseNotification) string {
 	return n.FilePath
 }
 
+// SplitBuckets is the number of hash buckets a split file's examples fall into.
+const SplitBuckets = 64
+
+// SplitBucket returns the hash bucket of an RSpec scoped id. plur's RSpec
+// formatter computes the same value: Zlib.crc32(scoped_id) % SplitBuckets.
+func SplitBucket(scopedID string) int {
+	return int(crc32.ChecksumIEEE([]byte(scopedID)) % SplitBuckets)
+}
+
+// SplitWeights returns each hash bucket's share of a file's runtime, from the
+// bucket seconds of its last run. Without them every bucket weighs the same.
+func (rt *RuntimeTracker) SplitWeights(filePath string) []float64 {
+	seconds := rt.cache.Files[filePath].SplitSeconds
+	var total float64
+	for _, s := range seconds {
+		total += s
+	}
+
+	weights := make([]float64, SplitBuckets)
+	for b := range weights {
+		weights[b] = 1.0 / SplitBuckets
+	}
+	if len(seconds) != SplitBuckets || total <= 0 {
+		return weights
+	}
+	for b := range weights {
+		weights[b] = seconds[b] / total
+	}
+	return weights
+}
+
+// TrackSplit marks a file as split this run, so its bucket seconds are saved.
+func (rt *RuntimeTracker) TrackSplit(filePath string) {
+	rt.split[filePath] = true
+}
+
+// AddSplitSeconds adds an RSpec example's runtime to its file's hash bucket.
+func (rt *RuntimeTracker) AddSplitSeconds(notification types.TestCaseNotification) {
+	if notification.ScopedID == "" {
+		return
+	}
+	file := owningFile(notification)
+	if rt.splitSeconds[file] == nil {
+		rt.splitSeconds[file] = make([]float64, SplitBuckets)
+	}
+	rt.splitSeconds[file][SplitBucket(notification.ScopedID)] += notification.Duration.Seconds()
+}
+
 // SaveToFile replaces the cached runtime of every file that ran and still
-// exists.
+// exists. Bucket seconds are saved only for files split this run.
 func (rt *RuntimeTracker) SaveToFile() error {
 	for filePath, runtime := range rt.fileRuntimes {
 		if _, err := os.Stat(filePath); err != nil {
 			continue
 		}
-		rt.cache.Files[filePath] = FileEntry{RuntimeSeconds: runtime}
+		entry := FileEntry{RuntimeSeconds: runtime}
+		if rt.split[filePath] {
+			entry.SplitSeconds = rt.splitSeconds[filePath]
+		}
+		rt.cache.Files[filePath] = entry
 	}
 
 	return SaveCache(rt.cache, rt.runtimeFile, buildinfo.GetVersionInfo(), rt.cwd, time.Now().UTC())

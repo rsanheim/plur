@@ -1,6 +1,7 @@
 package runner
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -86,6 +87,7 @@ func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
 		if !result.AbnormalExit && !result.Incomplete {
 			for _, test := range result.Tests {
 				r.tracker.AddTestNotification(test)
+				r.tracker.AddSplitSeconds(test)
 			}
 		}
 	}
@@ -161,17 +163,21 @@ func (r *Runner) shouldSplit() bool {
 	return true
 }
 
-// splitChunk is one share of a split file: chunk index of count.
+// splitChunk is one share of a split file: the hash buckets a worker runs.
 type splitChunk struct {
-	file  string
-	count int
-	index int
+	file    string
+	buckets []int
 }
 
 // splitFiles replaces each file whose recorded runtime exceeds the per-worker
-// budget with min(workers, ceil(runtime / budget)) chunk targets, and records
-// each chunk's share of the runtime in fileRuntimes so the grouper balances
-// chunks like files.
+// budget with min(workers, ceil(runtime / budget), occupied buckets) chunk
+// targets, and records each chunk's share of the runtime in fileRuntimes so
+// the grouper balances chunks like files. A file that would get fewer than two
+// chunks is not split.
+//
+// Chunks are built from the file's testruntime.SplitBuckets hash buckets: each
+// bucket, heaviest first, goes to the lightest chunk. Bucket weights come from
+// the file's recorded bucket seconds; without them every bucket weighs the same.
 func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[string]splitChunk) {
 	budget := perWorkerBudget(fileRuntimes, r.files, r.config.WorkerCount)
 	files := make([]string, 0, len(r.files))
@@ -179,18 +185,48 @@ func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[stri
 
 	for _, file := range r.files {
 		runtime, ok := fileRuntimes[file]
-		if !ok || runtime <= budget {
+		if !ok {
+			runtime = 1.0 // the grouper's default, so idle workers share files with no recorded runtime
+		}
+		if runtime <= budget {
 			files = append(files, file)
 			continue
 		}
 
-		count := min(r.config.WorkerCount, int(math.Ceil(runtime/budget)))
+		weights := r.tracker.SplitWeights(file)
+		buckets := make([]int, testruntime.SplitBuckets)
+		occupied := 0
+		for b := range buckets {
+			buckets[b] = b
+			if weights[b] > 0 {
+				occupied++
+			}
+		}
+		count := min(r.config.WorkerCount, int(math.Ceil(runtime/budget)), occupied)
+		if count < 2 {
+			files = append(files, file)
+			continue
+		}
+		r.tracker.TrackSplit(file)
+		slices.SortStableFunc(buckets, func(a, b int) int { return cmp.Compare(weights[b], weights[a]) })
+
+		chunkBuckets := make([][]int, count)
+		chunkWeights := make([]float64, count)
+		for i, b := range buckets {
+			lightest := slices.Index(chunkWeights, slices.Min(chunkWeights))
+			if weights[b] == 0 {
+				lightest = i % count // spread empty buckets, where examples added since may land
+			}
+			chunkBuckets[lightest] = append(chunkBuckets[lightest], b)
+			chunkWeights[lightest] += weights[b]
+		}
+
 		logger.Logger.Debug("rspec-split applied", "file", file, "chunks", count, "runtime", runtime, "budget", budget)
-		for index := range count {
-			target := fmt.Sprintf("%s (chunk %d of %d)", file, index, count)
+		for c := range count {
+			target := fmt.Sprintf("%s (chunk %d of %d)", file, c, count)
 			files = append(files, target)
-			fileRuntimes[target] = runtime / float64(count)
-			chunks[target] = splitChunk{file: file, count: count, index: index}
+			fileRuntimes[target] = runtime * chunkWeights[c]
+			chunks[target] = splitChunk{file: file, buckets: chunkBuckets[c]}
 		}
 	}
 
@@ -198,33 +234,31 @@ func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[stri
 }
 
 // workerSplit replaces a worker's chunk targets with their file paths, once
-// each, and returns the worker's PLUR_SPLIT plan: file -> [chunk count, [this
-// worker's chunk indexes]], e.g. {"spec/slow_spec.rb":[3,[0,2]]}. The plan is
+// each, and returns the worker's PLUR_SPLIT plan: file -> [bucket count, [this
+// worker's buckets]], e.g. {"spec/slow_spec.rb":[64,[0,2,5]]}. The plan is
 // empty when the worker has no split files.
 func workerSplit(targets []string, chunks map[string]splitChunk) ([]string, string) {
 	files := make([]string, 0, len(targets))
-	counts := make(map[string]int)
-	indexes := make(map[string][]int)
+	buckets := make(map[string][]int)
 	for _, target := range targets {
 		chunk, ok := chunks[target]
 		if !ok {
 			files = append(files, target)
 			continue
 		}
-		if _, seen := counts[chunk.file]; !seen {
+		if _, seen := buckets[chunk.file]; !seen {
 			files = append(files, chunk.file)
-			counts[chunk.file] = chunk.count
 		}
-		indexes[chunk.file] = append(indexes[chunk.file], chunk.index)
+		buckets[chunk.file] = append(buckets[chunk.file], chunk.buckets...)
 	}
-	if len(counts) == 0 {
+	if len(buckets) == 0 {
 		return files, ""
 	}
 
-	plan := make(map[string][2]any, len(counts))
-	for file, count := range counts {
-		slices.Sort(indexes[file])
-		plan[file] = [2]any{count, indexes[file]}
+	plan := make(map[string][2]any, len(buckets))
+	for file, mine := range buckets {
+		slices.Sort(mine)
+		plan[file] = [2]any{testruntime.SplitBuckets, mine}
 	}
 	data, _ := json.Marshal(plan)
 	return files, string(data)
@@ -405,6 +439,7 @@ func (r *Runner) runCommand(workerIdx int, cmd *exec.Cmd, outputChan chan<- Outp
 	if err != nil {
 		return errorResult(fmt.Errorf("failed to create stderr pipe: %w", err))
 	}
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
 		return errorResult(err)
 	}
@@ -415,7 +450,12 @@ func (r *Runner) runCommand(workerIdx int, cmd *exec.Cmd, outputChan chan<- Outp
 	err = cmd.Wait()
 	result := collector.BuildResult()
 
-	logger.Logger.Debug("finished", "worker", workerIdx, "success", err == nil)
+	var testSeconds float64
+	for _, test := range result.Tests {
+		testSeconds += test.Duration.Seconds()
+	}
+	logger.Logger.Debug("finished", "worker", workerIdx, "success", err == nil,
+		"wall", time.Since(started).Seconds(), "load", result.FileLoadTime.Seconds(), "tests", testSeconds)
 
 	exitCode, isExit := processExitCode(err)
 	result.ExitCode = exitCode

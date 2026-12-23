@@ -2,11 +2,15 @@ package runner
 
 import (
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/rsanheim/plur/internal/config"
 	"github.com/rsanheim/plur/internal/framework"
+	"github.com/rsanheim/plur/internal/testruntime"
 	"github.com/rsanheim/plur/internal/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,11 +31,8 @@ func TestPerWorkerBudget_ZeroWorkers(t *testing.T) {
 }
 
 func TestSplitFiles_SplitsFilesOverBudgetIntoChunks(t *testing.T) {
-	cfg := &config.GlobalConfig{WorkerCount: 4, RuntimeDir: t.TempDir(), RspecSplit: true}
-	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
 	files := []string{"spec/slow_spec.rb", "spec/medium_spec.rb", "spec/fast_spec.rb", "spec/new_spec.rb"}
-	runner, err := NewRunner(cfg, files, rspecJob, nil)
-	require.NoError(t, err)
+	runner := newSplitRunner(t, 4, files, nil)
 
 	// Budget = (14 + 5 + 0.5 + 1 default) / 4 = 5.125 s.
 	runtimes := map[string]float64{"spec/slow_spec.rb": 14.0, "spec/medium_spec.rb": 5.0, "spec/fast_spec.rb": 0.5}
@@ -45,34 +46,106 @@ func TestSplitFiles_SplitsFilesOverBudgetIntoChunks(t *testing.T) {
 		"spec/fast_spec.rb",
 		"spec/new_spec.rb",
 	}, targets)
-	assert.Equal(t, splitChunk{file: "spec/slow_spec.rb", count: 3, index: 1}, chunks["spec/slow_spec.rb (chunk 1 of 3)"])
-	assert.InDelta(t, 14.0/3, runtimes["spec/slow_spec.rb (chunk 2 of 3)"], 0.001)
+	assertBucketsPartitioned(t, chunks)
+	for target := range chunks {
+		assert.Equal(t, "spec/slow_spec.rb", chunks[target].file)
+		assert.InDelta(t, 14.0/3, runtimes[target], 14.0/testruntime.SplitBuckets)
+	}
 }
 
 func TestSplitFiles_SplitsLoneFileAcrossEveryWorker(t *testing.T) {
-	cfg := &config.GlobalConfig{WorkerCount: 3, RuntimeDir: t.TempDir(), RspecSplit: true}
-	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
-	runner, err := NewRunner(cfg, []string{"spec/slow_spec.rb"}, rspecJob, nil)
-	require.NoError(t, err)
+	runner := newSplitRunner(t, 3, []string{"spec/slow_spec.rb"}, nil)
 
 	_, chunks := runner.splitFiles(map[string]float64{"spec/slow_spec.rb": 10.0})
 	assert.Len(t, chunks, 3)
+	assertBucketsPartitioned(t, chunks)
+}
+
+func TestSplitFiles_BalancesChunksByRecordedBucketSeconds(t *testing.T) {
+	seconds := make([]float64, testruntime.SplitBuckets)
+	seconds[10] = 6.0
+	for b := range 6 {
+		seconds[b] = 1.0
+	}
+	runner := newSplitRunner(t, 2, []string{"spec/slow_spec.rb"}, map[string]testruntime.FileEntry{
+		"spec/slow_spec.rb": {RuntimeSeconds: 12.0, SplitSeconds: seconds},
+	})
+
+	runtimes := map[string]float64{"spec/slow_spec.rb": 12.0}
+	_, chunks := runner.splitFiles(runtimes)
+
+	require.Len(t, chunks, 2)
+	assertBucketsPartitioned(t, chunks)
+	for target, chunk := range chunks {
+		assert.InDelta(t, 6.0, runtimes[target], 0.001)
+		if slices.Contains(chunk.buckets, 10) {
+			for light := range 6 {
+				assert.NotContains(t, chunk.buckets, light)
+			}
+		}
+	}
+}
+
+func TestSplitFiles_DoesNotSplitFileWithOneOccupiedBucket(t *testing.T) {
+	seconds := make([]float64, testruntime.SplitBuckets)
+	seconds[3] = 12.0
+	runner := newSplitRunner(t, 2, []string{"spec/slow_spec.rb"}, map[string]testruntime.FileEntry{
+		"spec/slow_spec.rb": {RuntimeSeconds: 12.0, SplitSeconds: seconds},
+	})
+
+	targets, chunks := runner.splitFiles(map[string]float64{"spec/slow_spec.rb": 12.0})
+	assert.Equal(t, []string{"spec/slow_spec.rb"}, targets)
+	assert.Empty(t, chunks)
 }
 
 func TestWorkerSplit(t *testing.T) {
 	chunks := map[string]splitChunk{
-		"slow (0)": {file: "spec/slow_spec.rb", count: 3, index: 0},
-		"slow (2)": {file: "spec/slow_spec.rb", count: 3, index: 2},
-		"big (1)":  {file: "spec/big_spec.rb", count: 2, index: 1},
+		"slow (0)": {file: "spec/slow_spec.rb", buckets: []int{5, 0}},
+		"slow (2)": {file: "spec/slow_spec.rb", buckets: []int{63, 2}},
+		"big (1)":  {file: "spec/big_spec.rb", buckets: []int{1}},
 	}
 
 	files, plan := workerSplit([]string{"slow (2)", "spec/a_spec.rb", "big (1)", "slow (0)"}, chunks)
 	assert.Equal(t, []string{"spec/slow_spec.rb", "spec/a_spec.rb", "spec/big_spec.rb"}, files)
-	assert.JSONEq(t, `{"spec/slow_spec.rb": [3, [0, 2]], "spec/big_spec.rb": [2, [1]]}`, plan)
+	assert.JSONEq(t, `{"spec/slow_spec.rb": [64, [0, 2, 5, 63]], "spec/big_spec.rb": [64, [1]]}`, plan)
 
 	files, plan = workerSplit([]string{"spec/a_spec.rb"}, chunks)
 	assert.Equal(t, []string{"spec/a_spec.rb"}, files)
 	assert.Empty(t, plan)
+}
+
+// newSplitRunner returns an --rspec-split runner whose runtime cache holds entries.
+func newSplitRunner(t *testing.T, workers int, files []string, entries map[string]testruntime.FileEntry) *Runner {
+	t.Helper()
+	cfg := &config.GlobalConfig{WorkerCount: workers, RuntimeDir: t.TempDir(), RspecSplit: true}
+	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})
+	runner, err := NewRunner(cfg, files, rspecJob, nil)
+	require.NoError(t, err)
+	if entries == nil {
+		return runner
+	}
+
+	cache := testruntime.NewCache()
+	maps.Copy(cache.Files, entries)
+	require.NoError(t, testruntime.SaveCache(cache, runner.tracker.RuntimeFilePath(), "test", "", time.Now()))
+	runner, err = NewRunner(cfg, files, rspecJob, nil)
+	require.NoError(t, err)
+	return runner
+}
+
+// assertBucketsPartitioned checks that the chunks hold every bucket exactly once.
+func assertBucketsPartitioned(t *testing.T, chunks map[string]splitChunk) {
+	t.Helper()
+	var all []int
+	for _, chunk := range chunks {
+		all = append(all, chunk.buckets...)
+	}
+	slices.Sort(all)
+	want := make([]int, testruntime.SplitBuckets)
+	for b := range want {
+		want[b] = b
+	}
+	assert.Equal(t, want, all)
 }
 
 func TestCheckSplit(t *testing.T) {
