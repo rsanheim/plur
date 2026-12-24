@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/rsanheim/plur/internal/fsutil"
 	"github.com/rsanheim/plur/internal/logger"
 )
 
@@ -67,7 +68,7 @@ func InstallBinary(watcherBinaries embed.FS, binDir, plurHome, expectedVersion s
 		return fmt.Errorf("watcher binary not embedded for this platform: %w", err)
 	}
 
-	if err := replaceBinary(binaryPath, data); err != nil {
+	if err := fsutil.ReplaceBinary(binaryPath, data, 0o755); err != nil {
 		return fmt.Errorf("failed to write watcher binary: %w", err)
 	}
 
@@ -84,28 +85,6 @@ func InstallBinary(watcherBinaries embed.FS, binDir, plurHome, expectedVersion s
 	fmt.Printf("installed watcher binary path=%s\n", relPath)
 
 	return nil
-}
-
-func replaceBinary(binaryPath string, data []byte) error {
-	temp, err := os.CreateTemp(filepath.Dir(binaryPath), ".watcher-*")
-	if err != nil {
-		return err
-	}
-	tempPath := temp.Name()
-	defer os.Remove(tempPath)
-
-	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Chmod(0o755); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tempPath, binaryPath)
 }
 
 func installedWatcherVersion(binaryPath string) (string, error) {
