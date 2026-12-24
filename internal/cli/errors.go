@@ -91,14 +91,6 @@ func unknownFlagError(cmd *ox.Command, arg string) error {
 	if arg == "--no-color" {
 		return usageErrorf(cmd, "--no-color is no longer supported; use --color=never")
 	}
-	name, long := strings.CutPrefix(arg, "--")
-	if !long {
-		return usageErrorf(cmd, "unknown flag %s", arg)
-	}
-	// ox gap: ox suggests commands, not flags, but its completion finds them
-	if matches, _ := defaultCommand(cmd).CompFlags(name, false, false, false); len(matches) > 0 {
-		return usageErrorf(cmd, "unknown flag %s, did you mean %q?", arg, matches[0].Name)
-	}
 	return usageErrorf(cmd, "unknown flag %s", arg)
 }
 

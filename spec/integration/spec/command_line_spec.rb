@@ -55,13 +55,6 @@ RSpec.describe "command line" do
       ERR
     end
 
-    it "suggests the flag that was probably meant" do
-      result = run_plur_allowing_errors("--wrokers", "3")
-
-      expect(result.exit_status).to eq(80)
-      expect(result.err).to include('unknown flag --wrokers, did you mean "--workers"?')
-    end
-
     it "suggests the command that was probably meant" do
       result = run_plur_allowing_errors("watch", "fnd")
 

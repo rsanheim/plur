@@ -235,9 +235,6 @@ func TestParseRejects(t *testing.T) {
 
 		{"--bad-flag", `unknown flag --bad-flag`, "plur --help"},
 		{"-z", `unknown flag -z`, "plur --help"},
-		{"--wrokers 3", `unknown flag --wrokers, did you mean "--workers"?`, "plur --help"},
-		{"--tagg x", `unknown flag --tagg, did you mean "--tag"?`, "plur --help"},
-		{"watch --debonce 3", `unknown flag --debonce, did you mean "--debounce"?`, "plur watch --help"},
 		{"rails db:migrate --trace", `unknown flag --trace`, "plur rails --help"},
 		{"--job x", `unknown flag --job`, "plur --help"},
 	} {

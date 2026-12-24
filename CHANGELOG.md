@@ -15,7 +15,7 @@
   * *Breaking:* Plur ignores a flag of `spec` or `watch run` before another command, as in `plur --tag slow doctor`. It was an error.
   * `-Cdir` changes directory. Before, Plur accepted it and ran in the current directory.
   * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
-  * Usage errors name the flag and the help page to read, and suggest commands as well as flags.
+  * Usage errors name the flag and the help page to read,, and suggest commands.
   * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`.
   * `--help`, `--version`, and `plur version` work with a broken config file.
 
