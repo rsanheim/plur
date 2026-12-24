@@ -431,8 +431,8 @@ func TestParseHelp(t *testing.T) {
 					text = strings.TrimRight(text, "\n")
 					if strings.HasPrefix(strings.TrimSpace(text), "-") && !strings.HasPrefix(text, strings.Repeat(" ", 12)) {
 						assert.LessOrEqual(t, len(text), widest, text)
-						name := strings.TrimLeft(text, " ")
-						column = len(text) - len(strings.TrimLeft(name[strings.Index(name, "  "):], " "))
+						_, usage, _ := strings.Cut(strings.TrimLeft(text, " "), "  ")
+						column = len(text) - len(strings.TrimLeft(usage, " "))
 					} else if strings.HasPrefix(text, "  ") {
 						assert.LessOrEqual(t, len(text), widest, text)
 						assert.Len(t, text, column+len(strings.TrimLeft(text, " ")), "%s at %s: %q", line, columns, text)
