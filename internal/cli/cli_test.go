@@ -21,7 +21,7 @@ func isolate(t *testing.T) string {
 	t.Helper()
 	for _, name := range []string{
 		"PLUR_COLOR", "PLUR_FORMATTER", "PLUR_DEBUG", "PLUR_WORKERS", "PARALLEL_TEST_PROCESSORS",
-		"PLUR_RSPEC_SPLIT", "PLUR_DEV_PROFILE", "PLUR_CONFIG_FILE", "NO_COLOR", "COLUMNS",
+		"PLUR_RSPEC_SPLIT", "PLUR_DEV_PROFILE", "PLUR_CONFIG_FILE", "NO_COLOR",
 	} {
 		t.Setenv(name, "") // restores the variable after the test
 		require.NoError(t, os.Unsetenv(name))
@@ -427,33 +427,6 @@ func TestParseHelp(t *testing.T) {
 		assert.Contains(t, want, "plur watch find <file-path> [flags]")
 		for _, line := range []string{"watch find -h", "help watch find"} {
 			assert.Equal(t, want, help(t, line), line)
-		}
-	})
-
-	t.Run("wraps at COLUMNS within bounds, and lines up wrapped text", func(t *testing.T) {
-		for columns, widest := range map[string]int{"": 95, "junk": 95, "20": 72, "80": 80, "100": 100, "500": 120} {
-			home := isolate(t)
-			t.Setenv("COLUMNS", columns)
-			for _, line := range []string{"--help", "spec --help", "watch --help", "self-update --help"} {
-				var out bytes.Buffer
-				_, err := parse(strings.Fields(line), &out, home)
-				require.ErrorIs(t, err, ErrHelp)
-
-				_, flags, ok := strings.Cut(out.String(), "\nFlags:\n")
-				require.True(t, ok)
-				column := 0
-				for text := range strings.Lines(flags) {
-					text = strings.TrimRight(text, "\n")
-					if strings.HasPrefix(strings.TrimSpace(text), "-") && !strings.HasPrefix(text, strings.Repeat(" ", 12)) {
-						assert.LessOrEqual(t, len(text), widest, text)
-						_, usage, _ := strings.Cut(strings.TrimLeft(text, " "), "  ")
-						column = len(text) - len(strings.TrimLeft(usage, " "))
-					} else if strings.HasPrefix(text, "  ") {
-						assert.LessOrEqual(t, len(text), widest, text)
-						assert.Len(t, text, column+len(strings.TrimLeft(text, " ")), "%s at %s: %q", line, columns, text)
-					}
-				}
-			}
 		}
 	})
 

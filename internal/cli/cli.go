@@ -79,8 +79,6 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 		failed = cmp.Or(failed, flagError(cmd, err, nextFlag))
 		return false
 	}
-	// ox leaves the width of the terminal to the program
-	ox.DefaultWrapWidth = min(max(columns(stdout), 72), 120)
 
 	c.Exec, c.Args, err = ox.Parse(c, c.Root, args)
 	switch {
