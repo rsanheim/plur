@@ -30,8 +30,6 @@ plur spec/models -n 4 spec/lib --tag integration --dry-run
 plur --tag fast --tag smoke -- --fail-fast
 ```
 
-Use `--dry-run` by itself. Plur rejects any value after `=`, including `--dry-run=true`.
-
 Each `--tag` needs a value that does not start with `--`. For example, `plur --tag --dry-run`
 exits with an error before running any tests. Use `plur -- --tag=--foo` to pass a literal
 `--foo` tag directly to RSpec.

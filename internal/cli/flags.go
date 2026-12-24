@@ -98,8 +98,7 @@ func ErrorMessage(err error) (string, int) {
 		}
 		return err.Error(), usage
 	}
-	if errors.Is(err, ox.ErrInvalidArgCount) || errors.Is(err, ox.ErrMissingArgument) ||
-		errors.Is(err, ox.ErrUnexpectedArgument) || errors.Is(err, ox.ErrUnknownCommand) {
+	if errors.Is(err, ox.ErrInvalidArgCount) || errors.Is(err, ox.ErrMissingArgument) || errors.Is(err, ox.ErrUnknownCommand) {
 		return err.Error(), usage
 	}
 	return err.Error(), 1

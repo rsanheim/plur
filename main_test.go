@@ -158,23 +158,6 @@ func TestInvalidFlags(t *testing.T) {
 	}
 }
 
-func TestDryRunIsASwitch(t *testing.T) {
-	isolateCLI(t)
-	for _, value := range []string{"", "true", "false", "0", "1", "-1", "foo"} {
-		var p PlurCLI
-		_, err := p.parse([]string{"spec", "--dry-run=" + value})
-		require.ErrorIs(t, err, ox.ErrUnexpectedArgument)
-	}
-	require.NoError(t, os.WriteFile(".plur.toml", []byte("dry-run = false"), 0600))
-	var p PlurCLI
-	_, err := p.parse([]string{"--dry-run", "rails", "-n=2", "--debug=false", "--", "--dry-run=false"})
-	require.NoError(t, err)
-	assert.True(t, p.DryRun)
-	assert.False(t, p.Debug)
-	assert.Equal(t, 2, p.Workers)
-	assert.Equal(t, []string{"--dry-run=false"}, p.passthroughArgs)
-}
-
 func TestSelfUpdateCheckFromConfig(t *testing.T) {
 	isolateCLI(t)
 	require.NoError(t, os.WriteFile(".plur.toml", []byte("[self-update]\ncheck = true"), 0600))

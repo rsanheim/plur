@@ -5,8 +5,6 @@
 * Switch the CLI to [ox](https://github.com/xo/ox). Run `plur help watch find` for help on a
   nested command. Flags can go between paths, and `-Cdir` selects the project before Plur
   reads its configuration. Watch reloads now work with a relative `-C`.
-  * Use `--dry-run` by itself. Plur rejects all `--dry-run=value` forms, including
-    `--dry-run=false`. TOML still accepts `dry-run = true` and `dry-run = false`.
   * Plur rejects tags beginning with `--`. To pass a literal `--foo` tag to RSpec,
     use `plur -- --tag=--foo`.
   * Watch commands reject unused run options such as `--workers` and `--dry-run`.

@@ -105,16 +105,9 @@ func (p *PlurCLI) command(args []string) (*ox.Context, error) {
 }
 
 func (p *PlurCLI) parse(args []string) (*ox.Context, error) {
-	// ox gives a bool validator the same value for --dry-run and --dry-run=true.
-	// Check the spelling only on Plur's side of the passthrough separator.
-	for i, arg := range args {
-		if arg == "--" {
-			args, p.passthroughArgs = args[:i], args[i+1:]
-			break
-		}
-		if strings.HasPrefix(arg, "--dry-run=") {
-			return nil, fmt.Errorf("--dry-run: %w", ox.ErrUnexpectedArgument)
-		}
+	// Plur places RSpec options before the file list, so keep them separate.
+	if i := slices.Index(args, "--"); i >= 0 {
+		args, p.passthroughArgs = args[:i], args[i+1:]
 	}
 	c, err := p.command(args)
 	if err != nil {
