@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+* Switch the CLI to [ox](https://github.com/xo/ox). Run `plur help watch find` for help on a
+  nested command. Flags can go between paths, and `-Cdir` selects the project before Plur
+  reads its configuration. Watch reloads now work with a relative `-C`.
+  * Plur rejects flag names as string values. For example, `plur --tag --dry-run` exits
+    without running tests.
+  * Watch commands reject unused run options such as `--workers` and `--dry-run`.
+    Use `plur watch find <file>` to preview a change.
+  * Use decimal integers and `true` or `false` for flags and environment variables.
+    For example, `-n010` means ten workers, and `PLUR_DEBUG=yes` is invalid.
+  * In comma-separated flag values, a backslash escapes the next character.
+  * Pass `--force`, `--global`, and `--template` for `config init` on the command line.
+    A project file cannot authorize overwriting a config file.
+
 ## v0.84.0 - 2026-12-24
 
 * Run `plur self-update` to update a standalone installation on macOS or Linux.

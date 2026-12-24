@@ -13,21 +13,51 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rsanheim/plur/internal/devprofile"
-
 	"github.com/rsanheim/plur/internal/buildinfo"
-	"github.com/rsanheim/plur/internal/config"
+	"github.com/rsanheim/plur/internal/devprofile"
+	"github.com/rsanheim/plur/internal/embedded"
 	"github.com/rsanheim/plur/internal/logger"
 	"github.com/rsanheim/plur/internal/runtime"
 	"github.com/rsanheim/plur/internal/term"
 	"github.com/rsanheim/plur/internal/watch"
+	"github.com/xo/ox"
 )
+
+type WatchFlags struct {
+	Ignore []string `ox:"Patterns to ignore from watch events (repeatable),key:watch-ignore"`
+	Run    struct {
+		Timeout  int `ox:"Exit after this many seconds,local,key:watch-run-timeout"`
+		Debounce int `ox:"Debounce delay in milliseconds,default:30,local,key:watch-run-debounce"`
+	}
+}
+
+func (p *PlurCLI) watchCommand() ox.Option {
+	live := ox.From(&p.Watch.Run)
+	noArgs := ox.ValidArgs(0, 0)
+	return ox.Sub(ox.Usage("watch", "Watch for file changes and run tests automatically"), ox.Section(0),
+		ox.Banner(""), ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]"),
+		ox.Example(`  plur watch                               # Run tests as files change
+  plur watch find spec/calculator_spec.rb  # Preview which tests a change runs`),
+		commandSections(), ox.From(&p.Watch), live, noArgs, ox.Exec(p.runWatch),
+		ox.Sub(ox.Usage("run", "Run watch mode"), ox.Section(0),
+			live, noArgs, ox.Exec(p.runWatch)),
+		ox.Sub(ox.Usage("find", "Preview what a file change would run"), ox.Section(0),
+			ox.Arg("file-path", "Changed file"), ox.Exec(p.watchFind)),
+		ox.Sub(ox.Usage("install", "Install the watcher binary"), ox.Section(1),
+			noArgs, ox.Exec(func() error { return p.installWatcher(true) })),
+	)
+}
+
+func (p *PlurCLI) installWatcher(force bool) error {
+	paths := p.globalConfig.ConfigPaths
+	return watch.InstallBinary(embedded.Watcher, paths.BinDir, paths.PlurHome, embedded.WatcherVersion(), force)
+}
 
 // buildWatchPlanner resolves the inputs both watch commands share: the
 // symlink-resolved cwd, global ignore patterns, and the planner that maps
 // changed files to job runs. Job selection is deliberately separate so
 // watch find can report missing mappings even when no job is selectable.
-func buildWatchPlanner(globals *PlurCLI, watchCmd *WatchCmd) (watch.Planner, error) {
+func (cli *PlurCLI) buildWatchPlanner() (watch.Planner, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return watch.Planner{}, fmt.Errorf("failed to get current directory: %w", err)
@@ -36,7 +66,7 @@ func buildWatchPlanner(globals *PlurCLI, watchCmd *WatchCmd) (watch.Planner, err
 		cwd = resolved
 	}
 
-	ignorePatterns := watchCmd.Ignore
+	ignorePatterns := cli.Watch.Ignore
 	if len(ignorePatterns) == 0 {
 		ignorePatterns = watch.DefaultIgnorePatterns
 	}
@@ -47,8 +77,8 @@ func buildWatchPlanner(globals *PlurCLI, watchCmd *WatchCmd) (watch.Planner, err
 	}
 
 	return watch.Planner{
-		Jobs:           globals.runtimeConfig.Jobs,
-		Watches:        globals.runtimeConfig.Watches,
+		Jobs:           cli.runtimeConfig.Jobs,
+		Watches:        cli.runtimeConfig.Watches,
 		IgnorePatterns: ignorePatterns,
 		CWD:            cwd,
 	}, nil
@@ -62,7 +92,7 @@ func resetTerminal() {
 	_ = cmd.Run() // Best effort, ignore errors
 }
 
-func reload(manager *watch.WatcherManager) error {
+func (cli *PlurCLI) reload(manager *watch.WatcherManager) error {
 	fmt.Println("Reloading plur...")
 	fmt.Println()
 
@@ -87,6 +117,12 @@ func reload(manager *watch.WatcherManager) error {
 		})
 	}
 
+	// The new process will apply the original -C again.
+	if cli.initialDir != "" {
+		if err := os.Chdir(cli.initialDir); err != nil {
+			return err
+		}
+	}
 	env := os.Environ()
 	err = syscall.Exec(execPath, args, env)
 	if err != nil {
@@ -105,10 +141,14 @@ func printWatchInfo(watchDirs []string) {
 	fmt.Println()
 }
 
-func runWatchWithConfig(globalConfig *config.GlobalConfig, runCmd *WatchRunCmd, watchCmd *WatchCmd, cli *PlurCLI) error {
+func (cli *PlurCLI) runWatch() error {
+	globalConfig, runCmd := cli.globalConfig, &cli.Watch.Run
+	if err := cli.installWatcher(false); err != nil {
+		return err
+	}
 	logger.Logger.Info("plur watch starting!", "version", buildinfo.GetVersionInfo())
 
-	planner, err := buildWatchPlanner(cli, watchCmd)
+	planner, err := cli.buildWatchPlanner()
 	if err != nil {
 		return err
 	}
@@ -188,6 +228,6 @@ func runWatchWithConfig(globalConfig *config.GlobalConfig, runCmd *WatchRunCmd, 
 		StdinIsTTY:    term.IsStdinTTY(),
 		Stdout:        os.Stdout,
 		OnStarted:     func() { printWatchInfo(watchDirs) },
-		Reload:        func() error { return reload(manager) },
+		Reload:        func() error { return cli.reload(manager) },
 	}).Run()
 }

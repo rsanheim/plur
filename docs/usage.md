@@ -22,6 +22,17 @@ plur --dry-run
 plur -C path/to/project
 ```
 
+Plur accepts flags before, between, and after file paths. You can repeat `--tag` for RSpec.
+Place options for the test runner after `--`.
+
+```bash
+plur spec/models -n 4 spec/lib --tag integration --dry-run
+plur --tag fast --tag smoke -- --fail-fast
+```
+
+Each `--tag` needs a value. For example, `plur --tag --dry-run` exits with an error before
+running any tests.
+
 Plur normalizes paths before finding and running tests. For example,
 `./spec/models/user_spec.rb` becomes `spec/models/user_spec.rb`.
 
@@ -167,7 +178,10 @@ Arguments are passed as-is and are not treated as test file patterns. Put Plur f
 
 ## Command Line Options
 
-### Global Options
+Use `plur --help` to see the available commands and `plur help <command>` for command-specific
+options. For example, `plur help watch find` shows how to preview a file change.
+
+### Common Test Options
 
 * `-n, --workers NUMBER` - Number of parallel workers (default: 4)
 * `--dry-run` - Show what would run without executing

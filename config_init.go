@@ -9,12 +9,12 @@ import (
 )
 
 type ConfigInitCmd struct {
-	Force    bool   `help:"Overwrite existing config file" default:"false"`
-	Global   bool   `help:"Create global config in home directory" default:"false"`
-	Template string `help:"Template to use (simple, rails, minitest)" default:"simple"`
+	Force    bool   `ox:"Overwrite existing config file,noconfig"`
+	Global   bool   `ox:"Create global config in home directory,noconfig"`
+	Template string `ox:"Template to use (simple/rails/minitest),default:simple,noconfig"`
 }
 
-func (c *ConfigInitCmd) Run() error {
+func (c *ConfigInitCmd) Exec() error {
 	var configPath string
 	var configContent string
 

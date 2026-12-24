@@ -48,8 +48,8 @@ RSpec.describe "plur config init command" do
 
   describe "error handling" do
     it "fails if config file already exists" do
-      # Create existing config
-      File.write(File.join(test_dir, ".plur.toml"), "existing = true")
+      # A project file cannot authorize its own overwrite.
+      File.write(File.join(test_dir, ".plur.toml"), "force = true")
 
       _, error, status = Dir.chdir(test_dir) do
         Open3.capture3(plur_binary, "config", "init")

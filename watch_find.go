@@ -9,14 +9,8 @@ import (
 	"github.com/rsanheim/plur/internal/watch"
 )
 
-// WatchFindCmd implements the 'plur watch find' command
-// Shows what would be executed for a given file change
-type WatchFindCmd struct {
-	FilePath string `arg:"" help:"File path to check for watch mappings" required:"true"`
-}
-
-func (cmd *WatchFindCmd) Run(parent *WatchCmd, globals *PlurCLI) error {
-	planner, err := buildWatchPlanner(globals, parent)
+func (p *PlurCLI) watchFind(args []string) error {
+	planner, err := p.buildWatchPlanner()
 	if err != nil {
 		return err
 	}
@@ -30,7 +24,7 @@ func (cmd *WatchFindCmd) Run(parent *WatchCmd, globals *PlurCLI) error {
 
 	out := logger.StdoutLogger
 
-	path, admitted := planner.Admit(cmd.FilePath)
+	path, admitted := planner.Admit(args[0])
 	out.Info("checking watch", "file", path)
 	if !admitted {
 		out.Info("ignored", "file", path)

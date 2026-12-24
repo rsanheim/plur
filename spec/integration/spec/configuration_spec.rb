@@ -499,11 +499,12 @@ RSpec.describe "Configuration" do
       end
     end
 
-    it "logs unknown nested job keys in debug output" do
+    it "logs unknown flags and nested job keys in debug output" do
       Dir.mktmpdir do |tmpdir|
         config_path = File.join(tmpdir, "unknown-job-key.toml")
         File.write(config_path, <<~TOML)
           use = "rspec"
+          workres = 4
 
           [job.rspec]
           cmd = ["bin/rspec"]
@@ -519,7 +520,7 @@ RSpec.describe "Configuration" do
 
         expect(status).to be_success
         expect(error).to include("unknown config keys")
-        expect(error).to include("job.rspec.cmdd")
+        expect(error).to include("workres", "job.rspec.cmdd")
       end
     end
   end

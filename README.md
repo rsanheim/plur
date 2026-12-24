@@ -115,7 +115,7 @@ See `docs/examples/` for more configuration examples.
 ### Environment Variables
 
 * `PLUR_WORKERS`: Number of workers
-* `TEST_ENV_NUMBER`: Workers receive `"1"`, `"2"`, etc. Use `--no-first-is1` to give the first worker `""` instead
+* `TEST_ENV_NUMBER`: Workers receive `"1"`, `"2"`, etc. Use `--no-first-is-1` to give the first worker `""` instead
 * `PARALLEL_TEST_GROUPS`: Total number of workers
 * `PARALLEL_TEST_PROCESSORS`: Legacy fallback for `PLUR_WORKERS` (parallel_tests compatibility)
 

@@ -16,14 +16,15 @@ import (
 	"github.com/rsanheim/plur/internal/testruntime"
 )
 
-func (r *SpecCmd) Run(parent *PlurCLI) error {
-	cfg := parent.globalConfig
+func (p *PlurCLI) runSpec(patterns []string) error {
+	spec := &p.Spec
+	cfg := p.globalConfig
 	fmt.Fprintf(os.Stderr, "plur version=%s\n", buildinfo.GetVersionInfo())
 	logger.Logger.Debug("running plur", "command", "spec", "args", os.Args[1:])
 
-	patterns := normalizeSpecPatterns(r.Patterns)
+	patterns = normalizeSpecPatterns(patterns)
 
-	selected, err := runtime.SelectJobFromRuntimeConfig(parent.runtimeConfig, patterns)
+	selected, err := runtime.SelectJobFromRuntimeConfig(p.runtimeConfig, patterns)
 	if err != nil {
 		return err
 	}
@@ -32,14 +33,14 @@ func (r *SpecCmd) Run(parent *PlurCLI) error {
 
 	runtime.LogInheritedFields(currentJob.Name, selected.Inherited)
 
-	if len(r.Tags) > 0 && currentJob.Framework.Name != "rspec" {
+	if len(spec.Tags) > 0 && currentJob.Framework.Name != "rspec" {
 		return fmt.Errorf("--tag is only supported for rspec (current framework: %s)", currentJob.Framework.Name)
 	}
 
 	targetPatterns, _ := currentJob.TargetPatterns()
-	logger.Logger.Debug("SpecCmd.Run", "job", currentJob.Name, "framework", currentJob.Framework.Name, "patterns", patterns, "target_patterns", targetPatterns, "reason", selected.Reason)
+	logger.Logger.Debug("runSpec", "job", currentJob.Name, "framework", currentJob.Framework.Name, "patterns", patterns, "target_patterns", targetPatterns, "reason", selected.Reason)
 
-	excludes := slices.Concat(currentJob.ExcludePatterns, r.ExcludePatterns)
+	excludes := slices.Concat(currentJob.ExcludePatterns, spec.ExcludePatterns)
 	testFiles, err := fileset.Discover(currentJob, patterns, excludes)
 	if err != nil {
 		return err
@@ -57,17 +58,17 @@ func (r *SpecCmd) Run(parent *PlurCLI) error {
 	}
 	logger.Logger.Debug("discovered test files", "count", len(testFiles), "exclude_patterns", excludes, "files", testFiles)
 
-	if r.Auto {
+	if spec.Auto {
 		depManager := runner.NewDependencyManager(cfg.DryRun)
 		if err := depManager.InstallDependencies(); err != nil {
 			return err
 		}
 	}
 
-	cfg.RspecTrace = r.RspecTrace
+	cfg.RspecTrace = spec.RspecTrace
 
-	extraArgs := buildTagArgs(r.Tags)
-	extraArgs = append(extraArgs, parent.passthroughArgs...)
+	extraArgs := buildTagArgs(spec.Tags)
+	extraArgs = append(extraArgs, p.passthroughArgs...)
 
 	run, err := runner.NewRunner(cfg, testFiles, currentJob, extraArgs)
 	if err != nil {
@@ -85,7 +86,7 @@ func (r *SpecCmd) Run(parent *PlurCLI) error {
 	summary := runner.BuildTestSummary(results, wallTime)
 
 	// Save runtime data from full runs unless a worker terminated abnormally.
-	fullRun := testruntime.IsFullRun(patterns, r.Tags, parent.passthroughArgs)
+	fullRun := testruntime.IsFullRun(patterns, spec.Tags, p.passthroughArgs)
 	if summary.ExitCode != runner.WorkerErrorExitCode && summary.TotalExamples > 0 && fullRun {
 		if err := run.Tracker().SaveToFile(); err != nil {
 			fmt.Fprintf(os.Stderr, "Warning: Failed to save runtime data: %v\n", err)
