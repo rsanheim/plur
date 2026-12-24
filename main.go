@@ -116,7 +116,7 @@ type PlurCLI struct {
 	Rails      RailsCmd     `cmd:"" name:"rails" group:"advanced" help:"Run a Rails command once per worker"`
 	Rake       RakeCmd      `cmd:"" name:"rake" group:"advanced" help:"Run a Rake task once per worker"`
 	RailsInit  RailsInitCmd `cmd:"" name:"rails:init" group:"advanced" help:"Configure a Rails project for parallel testing"`
-	SelfUpdate UpdateCmd    `cmd:"" group:"advanced" help:"Update a standalone Plur installation using curl"`
+	SelfUpdate UpdateCmd    `cmd:"" group:"advanced" help:"Update a standalone Plur installation"`
 	VersionCmd VersionCmd   `cmd:"" name:"version" group:"advanced" help:"Show version information"`
 	Watch      WatchCmd     `cmd:"" help:"Watch for file changes and run tests automatically"`
 
