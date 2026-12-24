@@ -30,8 +30,11 @@ plur spec/models -n 4 spec/lib --tag integration --dry-run
 plur --tag fast --tag smoke -- --fail-fast
 ```
 
-Each `--tag` needs a value. For example, `plur --tag --dry-run` exits with an error before
-running any tests.
+Use `--dry-run` by itself. Plur rejects any value after `=`, including `--dry-run=true`.
+
+Each `--tag` needs a value that does not start with `--`. For example, `plur --tag --dry-run`
+exits with an error before running any tests. Use `plur -- --tag=--foo` to pass a literal
+`--foo` tag directly to RSpec.
 
 Plur normalizes paths before finding and running tests. For example,
 `./spec/models/user_spec.rb` becomes `spec/models/user_spec.rb`.

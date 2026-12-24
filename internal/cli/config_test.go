@@ -21,7 +21,7 @@ func TestConfigLayers(t *testing.T) {
 	local := filepath.Join(project, ".plur.toml")
 	require.NoError(t, os.WriteFile(global, []byte(`
 workers = 2
-dry-run = true
+dry-run = false
 [job.old]
 cmd = ["old"]
 [[watch]]
@@ -46,7 +46,7 @@ jobs = ["new"]
 		Tags    []string `ox:"tags,name:tag,key:spec-tag"`
 		DryRun  bool     `ox:"preview"`
 	}
-	c, err := ox.NewContext(ox.App(&args), ox.Args("--dry-run=false"))
+	c, err := ox.NewContext(ox.App(&args), ox.Args("--dry-run"))
 	require.NoError(t, err)
 	cmd, _, err := ox.Parse(c, c.Root, c.Args)
 	require.NoError(t, err)
@@ -61,7 +61,7 @@ jobs = ["new"]
 	assert.Equal(t, []string{"new"}, input.WatchMappings[0].Jobs)
 	assert.Equal(t, []string{"a,b", "c"}, args.Tags)
 	assert.Equal(t, 5, args.Workers)
-	assert.False(t, args.DryRun)
+	assert.True(t, args.DryRun)
 }
 
 func TestWatchConfigKeys(t *testing.T) {

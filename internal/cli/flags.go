@@ -28,6 +28,8 @@ func ConfigureFlags(root *ox.Command) error {
 				f.EnvVar = "PARALLEL_TEST_PROCESSORS"
 			}
 			f.Valid = append(f.Valid, positiveWorkers)
+		case f.Name == "tag":
+			f.Valid = append(f.Valid, validateTag)
 		case f.Type == ox.StringT || (f.Type == ox.SliceT && f.Elem == ox.StringT):
 			f.Valid = append(f.Valid, validateValue)
 		}
@@ -54,8 +56,14 @@ func positiveWorkers(v any) error {
 	return nil
 }
 
-// A missing value must never turn a preview into a real run. Reserve the
-// declared flag spellings, so --tag --dry-run and --tag --auto both fail.
+func validateTag(v any) error {
+	if tag, ok := v.(string); ok && strings.HasPrefix(tag, "--") {
+		return errors.New("tags cannot start with --")
+	}
+	return nil
+}
+
+// A missing string value must never turn a preview into a real run.
 func rejectFlagValues(root *ox.Command, flags []*ox.Flag) func(any) error {
 	names := make(map[string]bool)
 	for _, f := range flags {
@@ -90,7 +98,8 @@ func ErrorMessage(err error) (string, int) {
 		}
 		return err.Error(), usage
 	}
-	if errors.Is(err, ox.ErrInvalidArgCount) || errors.Is(err, ox.ErrMissingArgument) || errors.Is(err, ox.ErrUnknownCommand) {
+	if errors.Is(err, ox.ErrInvalidArgCount) || errors.Is(err, ox.ErrMissingArgument) ||
+		errors.Is(err, ox.ErrUnexpectedArgument) || errors.Is(err, ox.ErrUnknownCommand) {
 		return err.Error(), usage
 	}
 	return err.Error(), 1

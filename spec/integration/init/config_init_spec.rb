@@ -46,10 +46,25 @@ RSpec.describe "plur config init command" do
     end
   end
 
+  it "reads the destination, overwrite flag, and template from [config.init]" do
+    path = isolated_home.join(".plur.toml")
+    path.write("workers = 1")
+    File.write(File.join(test_dir, ".plur.toml"), <<~TOML)
+      [config.init]
+      global = true
+      force = true
+      template = "minitest"
+    TOML
+
+    run_plur("-C", test_dir, "config", "init")
+
+    expect(path.read).to include('cmd = ["bundle", "exec", "ruby", "-Itest"]')
+  end
+
   describe "error handling" do
     it "fails if config file already exists" do
-      # A project file cannot authorize its own overwrite.
-      File.write(File.join(test_dir, ".plur.toml"), "force = true")
+      # Create existing config
+      File.write(File.join(test_dir, ".plur.toml"), "existing = true")
 
       _, error, status = Dir.chdir(test_dir) do
         Open3.capture3(plur_binary, "config", "init")

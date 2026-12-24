@@ -118,6 +118,12 @@ func TestSpecFlags(t *testing.T) {
 		assert.Equal(t, []string{"slow"}, p.Spec.Tags)
 		assert.False(t, p.globalConfig.RspecSplit)
 	}
+	var tags PlurCLI
+	_, err := tags.parse([]string{"--tag", "-n4", "--", "--tag", "--literal"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"-n4"}, tags.Spec.Tags)
+	assert.Equal(t, []string{"--tag", "--literal"}, tags.passthroughArgs)
+
 	t.Setenv("PLUR_RSPEC_SPLIT", "1")
 	var p PlurCLI
 	c, err := p.parse([]string{"a.rb", "--tag", "foo,bar", "b.rb", "--tag", "baz", "--", "--dry-run", "-n4"})
@@ -133,7 +139,8 @@ func TestInvalidFlags(t *testing.T) {
 	isolateCLI(t)
 	for _, args := range [][]string{
 		{"--tag", "--dry-run"}, {"spec", "--tag", "fast", "--tag", "--dry-run"},
-		{"--tag", "--dry-run=true"}, {"--exclude-pattern", "--dry-run"}, {"--use", "--dry-run"},
+		{"--exclude-pattern", "--dry-run"}, {"--use", "--dry-run"},
+		{"--tag", "--dryrun"}, {"spec", "--tag=--literal"}, {"--tag", "fast,--foo"},
 		{"--tag", "--auto"}, {"--tag", "--tag"}, {"--tag", "--no-first-is-1"}, {"--use", "-n"}, {"watch", "--ignore", "--timeout"},
 		{"--color", "purple"}, {"-f", "bad"},
 	} {
@@ -149,6 +156,35 @@ func TestInvalidFlags(t *testing.T) {
 		_, err := p.parse(args)
 		require.Error(t, err, args)
 	}
+}
+
+func TestDryRunIsASwitch(t *testing.T) {
+	isolateCLI(t)
+	for _, value := range []string{"", "true", "false", "0", "1", "-1", "foo"} {
+		var p PlurCLI
+		_, err := p.parse([]string{"spec", "--dry-run=" + value})
+		require.ErrorIs(t, err, ox.ErrUnexpectedArgument)
+	}
+	require.NoError(t, os.WriteFile(".plur.toml", []byte("dry-run = false"), 0600))
+	var p PlurCLI
+	_, err := p.parse([]string{"--dry-run", "rails", "-n=2", "--debug=false", "--", "--dry-run=false"})
+	require.NoError(t, err)
+	assert.True(t, p.DryRun)
+	assert.False(t, p.Debug)
+	assert.Equal(t, 2, p.Workers)
+	assert.Equal(t, []string{"--dry-run=false"}, p.passthroughArgs)
+}
+
+func TestSelfUpdateCheckFromConfig(t *testing.T) {
+	isolateCLI(t)
+	require.NoError(t, os.WriteFile(".plur.toml", []byte("[self-update]\ncheck = true"), 0600))
+	var p PlurCLI
+	c, err := p.parse([]string{"self-update"})
+	require.NoError(t, err)
+	require.Contains(t, c.Vars, "check")
+	value, err := c.Vars["check"].Get()
+	require.NoError(t, err)
+	assert.Equal(t, "true", value)
 }
 
 func TestProjectConfig(t *testing.T) {

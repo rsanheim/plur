@@ -9,9 +9,9 @@ import (
 )
 
 type ConfigInitCmd struct {
-	Force    bool   `ox:"Overwrite existing config file,noconfig"`
-	Global   bool   `ox:"Create global config in home directory,noconfig"`
-	Template string `ox:"Template to use (simple/rails/minitest),default:simple,noconfig"`
+	Force    bool   `ox:"Overwrite existing config file,key:config-init-force"`
+	Global   bool   `ox:"Create global config in home directory,key:config-init-global"`
+	Template string `ox:"Template to use (simple/rails/minitest),default:simple,key:config-init-template"`
 }
 
 func (c *ConfigInitCmd) Exec() error {

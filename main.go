@@ -63,7 +63,7 @@ func commandSections() ox.Option {
 
 func (p *PlurCLI) command(args []string) (*ox.Context, error) {
 	var update struct {
-		Check bool `ox:"Check for a newer release without installing it"`
+		Check bool `ox:"Check for a newer release without installing it,key:self-update-check"`
 	}
 	run := ox.From(&p.RunFlags)
 	spec := ox.From(&p.Spec)
@@ -105,9 +105,16 @@ func (p *PlurCLI) command(args []string) (*ox.Context, error) {
 }
 
 func (p *PlurCLI) parse(args []string) (*ox.Context, error) {
-	// Plur places RSpec options before the file list, so keep them separate.
-	if i := slices.Index(args, "--"); i >= 0 {
-		args, p.passthroughArgs = args[:i], args[i+1:]
+	// ox gives a bool validator the same value for --dry-run and --dry-run=true.
+	// Check the spelling only on Plur's side of the passthrough separator.
+	for i, arg := range args {
+		if arg == "--" {
+			args, p.passthroughArgs = args[:i], args[i+1:]
+			break
+		}
+		if strings.HasPrefix(arg, "--dry-run=") {
+			return nil, fmt.Errorf("--dry-run: %w", ox.ErrUnexpectedArgument)
+		}
 	}
 	c, err := p.command(args)
 	if err != nil {
