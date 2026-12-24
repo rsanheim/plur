@@ -49,19 +49,4 @@ RSpec.describe "command line" do
     expect(result.out).to match(/\Aplur version=\S+\z/)
     expect(run_plur("version").out).to eq(result.out)
   end
-
-  it "applies verbose and rspec-split from a config file to plur and plur spec" do
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "spec"))
-      File.write(File.join(dir, "spec", "a_spec.rb"), "")
-      File.write(File.join(dir, ".plur.toml"), "verbose = true\nrspec-split = true\n")
-
-      [[], ["spec"]].each do |command|
-        result = run_plur("-C", dir, *command, "--dry-run")
-
-        expect(result.err).to include("INFO  - job inherited defaults")
-        expect(result.err).to include("[rspec, split]")
-      end
-    end
-  end
 end

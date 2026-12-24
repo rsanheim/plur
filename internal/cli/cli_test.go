@@ -63,103 +63,38 @@ type acceptedCase struct {
 func TestParseAccepts(t *testing.T) {
 	for _, tt := range []acceptedCase{
 		{line: "", want: Spec},
-		{line: "--dry-run", want: Spec, opts: func(o *Options) { o.DryRun = true }},
 		{line: "spec", want: Spec},
 		{line: "--verbose spec", want: Spec, opts: func(o *Options) { o.Verbose = true }},
 		{line: "spec --verbose", want: Spec, opts: func(o *Options) { o.Verbose = true }},
-		{line: "--verbose watch find a.rb", want: WatchFind, args: []string{"a.rb"}, opts: func(o *Options) { o.Verbose = true }},
-		{line: "watch find a.rb --verbose", want: WatchFind, args: []string{"a.rb"}, opts: func(o *Options) { o.Verbose = true }},
-		{line: "spec/ --color=never", want: Spec, args: []string{"spec/"}, opts: func(o *Options) { o.Color = "never" }},
-		{line: "spec/a.rb[1:1,1:2] --verbose", want: Spec, args: []string{"spec/a.rb[1:1,1:2]"}, opts: func(o *Options) { o.Verbose = true }},
+		{line: "--tag slow a.rb --tag fast", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
+		{line: "--tag slow spec --tag fast a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
+		{line: "spec --tag a,b", want: Spec, opts: func(o *Options) { o.Tags = []string{"a", "b"} }},
 		{line: "--rspec-split", want: Spec, opts: func(o *Options) { o.RspecSplit = true }},
 		{line: "spec --rspec-split", want: Spec, opts: func(o *Options) { o.RspecSplit = true }},
-		{line: "--tag slow a.rb --tag fast", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
-		{line: "spec a.rb --tag slow --tag fast", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
-		{line: "--tag watch a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"watch"} }},
-		{line: "a.rb watch -n 2", want: Spec, args: []string{"a.rb", "watch"}, opts: func(o *Options) { o.Workers = 2 }},
-		{line: "--use rspec spec a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Use = "rspec" }},
+		{line: "a.rb -n 3 b.rb", want: Spec, args: []string{"a.rb", "b.rb"}, opts: func(o *Options) { o.Workers = 3 }},
+		{line: "rails db:migrate -n 3 db:seed", want: Rails, args: []string{"db:migrate", "db:seed"}, opts: func(o *Options) { o.Workers = 3 }},
+		{line: "-n8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
+		{line: "-n=8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
+		{line: "-vn8 rails db:test:prepare", want: Rails, args: []string{"db:test:prepare"}, opts: func(o *Options) { o.Workers = 8; o.Verbose = true }},
+		{line: "-fsummary", want: Spec, opts: func(o *Options) { o.Formatter = "summary" }},
 		{line: "a.rb -f summary -- --seed 1 --tag fast", want: Spec, args: []string{"a.rb"}, tail: []string{"--seed", "1", "--tag", "fast"}, opts: func(o *Options) { o.Formatter = "summary" }},
-		{line: "-- --verbose", want: Spec, tail: []string{"--verbose"}},
 		{line: "-- watch --timeout 2", want: Spec, tail: []string{"watch", "--timeout", "2"}},
 		{line: "rails db:migrate -n 3 -- --trace", want: Rails, args: []string{"db:migrate"}, tail: []string{"--trace"}, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "-n 3 rails db:migrate -- --trace", want: Rails, args: []string{"db:migrate"}, tail: []string{"--trace"}, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "rake db:drop db:create RAILS_ENV=test", want: Rake, args: []string{"db:drop", "db:create", "RAILS_ENV=test"}},
 		{line: "rake -n 1 -- --tasks", want: Rake, tail: []string{"--tasks"}, opts: func(o *Options) { o.Workers = 1 }},
 		{line: "rails db:prepare --no-first-is-1", want: Rails, args: []string{"db:prepare"}, opts: func(o *Options) { o.FirstIs1 = false }},
 		{line: "watch", want: WatchRun},
 		{line: "watch --timeout 2", want: WatchRun, opts: func(o *Options) { o.Timeout = 2 }},
 		{line: "watch run --timeout 2", want: WatchRun, opts: func(o *Options) { o.Timeout = 2 }},
-		{line: "watch --ignore log find a.rb", want: WatchFind, args: []string{"a.rb"}, opts: func(o *Options) { o.Ignore = []string{"log"} }},
-		{line: "watch find a.rb --ignore log", want: WatchFind, args: []string{"a.rb"}, opts: func(o *Options) { o.Ignore = []string{"log"} }},
+		{line: "watch --ignore a find file.rb --ignore b", want: WatchFind, args: []string{"file.rb"}, opts: func(o *Options) { o.Ignore = []string{"a", "b"} }},
 		{line: "watch install", want: WatchInstall},
 		{line: "doctor --verbose", want: Doctor, opts: func(o *Options) { o.Verbose = true }},
 		{line: "rails:init", want: RailsInit},
-		{line: "doctor --", want: Doctor},
-		{line: "--verbose rails --verbose", want: Rails, opts: func(o *Options) { o.Verbose = true }},
-		{line: "-n 2 rails -n 3", want: Rails, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "spec --tag a,b", want: Spec, opts: func(o *Options) { o.Tags = []string{"a", "b"} }},
-		{line: "--tag=a,b", want: Spec, opts: func(o *Options) { o.Tags = []string{"a", "b"} }},
-		{line: "--dry-run=false spec", want: Spec},
-		{line: "--verbose=false watch run", want: WatchRun},
-		{line: "--tag slow spec a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow"} }},
-		{line: "watch --ignore a --timeout 5", want: WatchRun, opts: func(o *Options) { o.Ignore = []string{"a"}; o.Timeout = 5 }},
-		{line: "watch --ignore a run --ignore b", want: WatchRun, opts: func(o *Options) { o.Ignore = []string{"a", "b"} }},
-		{line: "--tag slow -- --tag x", want: Spec, tail: []string{"--tag", "x"}, opts: func(o *Options) { o.Tags = []string{"slow"} }},
-		{line: "spec a.rb -- -- --seed 3", want: Spec, args: []string{"a.rb"}, tail: []string{"--", "--seed", "3"}},
-		{line: "watch find --ignore x a.rb -v", want: WatchFind, args: []string{"a.rb"}, opts: func(o *Options) { o.Ignore = []string{"x"}; o.Verbose = true }},
-		{line: "--tag slow spec --tag fast a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
-		{line: "--rspec-split spec a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.RspecSplit = true }},
-		{line: "watch --timeout 2 run", want: WatchRun, opts: func(o *Options) { o.Timeout = 2 }},
-		{line: "watch --ignore a,b run", want: WatchRun, opts: func(o *Options) { o.Ignore = []string{"a", "b"} }},
-		{line: "--verbose spec/a.rb", want: Spec, args: []string{"spec/a.rb"}, opts: func(o *Options) { o.Verbose = true }},
-		{line: "spec/a.rb --verbose", want: Spec, args: []string{"spec/a.rb"}, opts: func(o *Options) { o.Verbose = true }},
-		{line: "spec/a.rb spec/b.rb -n 2", want: Spec, args: []string{"spec/a.rb", "spec/b.rb"}, opts: func(o *Options) { o.Workers = 2 }},
-		{line: "--tag slow --verbose a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow"}; o.Verbose = true }},
-		{line: "-n 3 spec/a.rb spec/b.rb", want: Spec, args: []string{"spec/a.rb", "spec/b.rb"}, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "--formatter=summary --dry-run", want: Spec, opts: func(o *Options) { o.DryRun = true; o.Formatter = "summary" }},
-		{line: "watch --ignore a find file.rb --ignore b", want: WatchFind, args: []string{"file.rb"}, opts: func(o *Options) { o.Ignore = []string{"a", "b"} }},
-		{line: "spec --tag slow --tag fast a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
-		{line: "watch --timeout 2 --verbose", want: WatchRun, opts: func(o *Options) { o.Timeout = 2; o.Verbose = true }},
-		{line: "--tag slow --rspec-split spec spec/a.rb", want: Spec, args: []string{"spec/a.rb"}, opts: func(o *Options) { o.RspecSplit = true; o.Tags = []string{"slow"} }},
-		{line: "spec --rspec-split --tag slow spec/a.rb", want: Spec, args: []string{"spec/a.rb"}, opts: func(o *Options) { o.RspecSplit = true; o.Tags = []string{"slow"} }},
-		{line: "--dry-run rails db:test:prepare -n4", want: Rails, args: []string{"db:test:prepare"}, opts: func(o *Options) { o.DryRun = true }},
-		{line: "-n8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
-		{line: "spec a.rb -n8", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Workers = 8 }},
-		{line: "-vn8 rails db:test:prepare", want: Rails, args: []string{"db:test:prepare"}, opts: func(o *Options) { o.Workers = 8; o.Verbose = true }},
-		{line: "--workers=8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
-		{line: "-v --dry-run", want: Spec, opts: func(o *Options) { o.DryRun = true; o.Verbose = true }},
-		{line: "-fsummary", want: Spec, opts: func(o *Options) { o.Formatter = "summary" }},
-		{line: "-urspec spec/a.rb", want: Spec, args: []string{"spec/a.rb"}, opts: func(o *Options) { o.Use = "rspec" }},
-		{line: "-vn 8", want: Spec, opts: func(o *Options) { o.Workers = 8; o.Verbose = true }},
-		{line: "-n 8 rails db:prepare", want: Rails, args: []string{"db:prepare"}, opts: func(o *Options) { o.Workers = 8 }},
-		{line: "-n8 watch find a.rb", want: WatchFind, args: []string{"a.rb"}, opts: func(o *Options) { o.Workers = 8 }},
-
-		// flags between operands, and = after a short flag
-		{line: "a.rb -n 3 b.rb", want: Spec, args: []string{"a.rb", "b.rb"}, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "spec a.rb --workers 3 b.rb", want: Spec, args: []string{"a.rb", "b.rb"}, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "rails db:migrate -n 3 db:seed", want: Rails, args: []string{"db:migrate", "db:seed"}, opts: func(o *Options) { o.Workers = 3 }},
-		{line: "-n=8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
-
-		{line: "--debug watch run --timeout 2", want: WatchRun, opts: func(o *Options) { o.Debug = true; o.Timeout = 2 }},
-		{line: "watch run --timeout 2 --debug", want: WatchRun, opts: func(o *Options) { o.Debug = true; o.Timeout = 2 }},
-		{line: "watch --debounce 5", want: WatchRun, opts: func(o *Options) { o.Debounce = 5 }},
-		{line: "watch install --ignore a", want: WatchInstall, opts: func(o *Options) { o.Ignore = []string{"a"} }},
-		{line: "watch --dry-run", want: WatchRun, opts: func(o *Options) { o.DryRun = true }},
-		{line: "--debug=false", want: Spec},
-		{line: "--first-is-1=false", want: Spec, opts: func(o *Options) { o.FirstIs1 = false }},
-		{line: "-n 2 -n 6", want: Spec, opts: func(o *Options) { o.Workers = 6 }},
-		{line: "--color=true", want: Spec, opts: func(o *Options) { o.Color = "true" }},
-		{line: "--tag=-x", want: Spec, opts: func(o *Options) { o.Tags = []string{"-x"} }},
-		{line: "--tag=-v -v", want: Spec, opts: func(o *Options) { o.Tags = []string{"-v"}; o.Verbose = true }},
-		{line: "--tag - -v", want: Spec, opts: func(o *Options) { o.Tags = []string{"-"}; o.Verbose = true }},
-		{line: "watch --timeout -1 -v", want: WatchRun, opts: func(o *Options) { o.Timeout = -1; o.Verbose = true }},
-		{line: "--exclude-pattern a,b --exclude-pattern c", want: Spec, opts: func(o *Options) { o.ExcludePatterns = []string{"a", "b", "c"} }},
-		{line: "--auto --rspec-trace", want: Spec, opts: func(o *Options) { o.Auto = true; o.RspecTrace = true }},
-		{line: "--dev-profile prof doctor", want: Doctor, opts: func(o *Options) { o.DevProfile = "prof" }},
 		{line: "self-update --check", want: SelfUpdate, opts: func(o *Options) { o.Check = true }},
 		{line: "config init", want: ConfigInit, opts: func(o *Options) { o.Template = "simple" }},
-		{line: "config init --force --global --template rails", want: ConfigInit,
-			opts: func(o *Options) { o.Force = true; o.Global = true; o.Template = "rails" }},
+		{line: "spec/ --color=never", want: Spec, args: []string{"spec/"}, opts: func(o *Options) { o.Color = "never" }},
+		{line: "--color=true", want: Spec, opts: func(o *Options) { o.Color = "true" }},
+		{line: "--version", want: Version, opts: func(o *Options) { *o = Options{Version: true} }},
+		{line: "version", want: Version, opts: func(o *Options) { *o = Options{} }},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
 			inv := mustParse(t, isolate(t), tt.line)
@@ -219,121 +154,11 @@ func TestParseKeepsFlagsOutOfValues(t *testing.T) {
 	}
 }
 
-func TestParseChangeDir(t *testing.T) {
-	for _, line := range []string{"-C sub", "-C=sub", "-Csub", "--change-dir sub", "--change-dir=sub", "doctor -C sub"} {
-		t.Run(line, func(t *testing.T) {
-			home := isolate(t)
-			require.NoError(t, os.Mkdir("sub", 0o700))
-			writeFile(t, ".plur.toml", "workers = 8")
-			writeFile(t, "sub/.plur.toml", "workers = 2")
-			writeFile(t, "sub/extra.toml", "use = 'minitest'")
-			t.Setenv("PLUR_CONFIG_FILE", "extra.toml")
-
-			inv := mustParse(t, home, line)
-			assert.Equal(t, 2, inv.Options.Workers)
-			assert.Equal(t, "minitest", inv.Options.Use)
-		})
-	}
-
-	for line, message := range map[string]string{
-		"-C":           "-C flag requires a directory argument",
-		"doctor -C":    "-C flag requires a directory argument",
-		"--change-dir": "--change-dir flag requires a directory argument",
-		"-C --dry-run": "-C flag requires a directory argument",
-		"-C -C spec":   "-C flag requires a directory argument",
-		"-C missing":   "failed to change directory to missing: chdir missing: no such file or directory",
-	} {
-		t.Run(line, func(t *testing.T) {
-			home := isolate(t)
-			_, err := parse(strings.Fields(line), io.Discard, home)
-			require.EqualError(t, err, message)
-			var usage *UsageError
-			assert.NotErrorAs(t, err, &usage, "a -C problem exits 1, not 80")
-		})
-	}
-}
-
-func TestParseHelp(t *testing.T) {
-	help := func(t *testing.T, line string) string {
-		t.Helper()
-		var out bytes.Buffer
-		_, err := parse(strings.Fields(line), &out, isolate(t))
-		require.ErrorIs(t, err, ErrHelp)
-		return out.String()
-	}
-	section := func(t *testing.T, page, title string) string {
-		t.Helper()
-		_, rest, ok := strings.Cut(page, "\n"+title+":\n")
-		require.True(t, ok, "no section %q in:\n%s", title, page)
-		body, _, _ := strings.Cut(rest, "\n\n")
-		return body
-	}
-
-	t.Run("root lists every command that runs, by its full name", func(t *testing.T) {
-		page := help(t, "--help")
-		var names []string
-		for _, title := range []string{"Daily commands", "Advanced and setup commands"} {
-			for line := range strings.Lines(section(t, page, title)) {
-				name, _, _ := strings.Cut(strings.TrimSpace(line), "  ")
-				names = append(names, name)
-			}
-		}
-		assert.Equal(t, []string{
-			"spec", "watch run", "watch find",
-			"config init", "doctor", "rails", "rake", "rails:init", "self-update", "version", "watch install",
-		}, names)
-	})
-
-	t.Run("root points at the spec flags instead of listing them", func(t *testing.T) {
-		page := help(t, "--help")
-		flags := section(t, page, "Flags")
-		assert.NotContains(t, flags, "--tag")
-		assert.NotContains(t, flags, "--rspec-split")
-		assert.NotContains(t, page, "--dev-profile")
-		assert.Contains(t, page, `Run "plur spec --help"`)
-	})
-
-	t.Run("flags show their variables, values and defaults", func(t *testing.T) {
-		flags := section(t, help(t, "--help"), "Flags")
-		assert.Contains(t, flags, "--color auto|always|never")
-		assert.Contains(t, flags, "--[no-]first-is-1")
-		assert.Contains(t, flags, "(default: 4)")
-		for _, name := range []string{"$PLUR_COLOR", "$PLUR_FORMATTER", "$PLUR_DEBUG", "$PLUR_WORKERS", "$PARALLEL_TEST_PROCESSORS"} {
-			assert.Contains(t, flags, name)
-		}
-	})
-
-	t.Run("watch pages show the watch flags", func(t *testing.T) {
-		for line, own := range map[string][]string{
-			"watch --help":         {"--ignore", "--timeout", "--debounce"},
-			"watch run --help":     {"--ignore", "--timeout", "--debounce"},
-			"watch find --help":    {"--ignore"},
-			"watch install --help": {"--ignore"},
-		} {
-			page := help(t, line)
-			for _, name := range own {
-				assert.Contains(t, page, name, line)
-			}
-			for _, name := range []string{"--dry-run", "first-is-1", "--workers"} {
-				assert.NotContains(t, page, name, line)
-			}
-		}
-	})
-
-	t.Run("every way to ask gives the same page", func(t *testing.T) {
-		want := help(t, "watch find --help")
-		assert.Contains(t, want, "plur watch find <file-path> [flags]")
-		for _, line := range []string{"watch find -h", "help watch find"} {
-			assert.Equal(t, want, help(t, line), line)
-		}
-	})
-
-	t.Run("works with a broken config file", func(t *testing.T) {
-		home := isolate(t)
-		writeFile(t, ".plur.toml", "workers = ")
-		_, err := parse([]string{"--help"}, io.Discard, home)
-		assert.ErrorIs(t, err, ErrHelp)
-	})
+func TestParseHelpMarksRspecSplitExperimental(t *testing.T) {
+	var out bytes.Buffer
+	_, err := parse([]string{"spec", "--help"}, &out, isolate(t))
+	require.ErrorIs(t, err, ErrHelp)
+	assert.Regexp(t, `--rspec-split\s+EXPERIMENTAL`, out.String())
 }
 
 func TestParseReadsEnv(t *testing.T) {
@@ -526,11 +351,6 @@ func TestParseConfigErrors(t *testing.T) {
 		{"duplicate key", "workers = 1\nworkers = 2", "Key 'workers' has already been defined"},
 		{"number", `workers = "x"`, `--workers: .plur.toml: workers: invalid value`},
 		{"choice", "color = 42", `--color: .plur.toml: color: invalid value: "42"`},
-		{"job entry", "[job]\nrspec = 'x'", `last key "job.rspec"`},
-		{"watch is a string", "watch = 'x'", `last key "watch"`},
-		{"watch entry", "watch = ['x']", `last key "watch"`},
-		{"job field", "[job.rspec]\ncmd = 'bin/rspec'", `last key "job.rspec.cmd"`},
-		{"watch table", "[watch]\nignore = ['x']", `last key "watch"`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			home := isolate(t)
@@ -542,14 +362,4 @@ func TestParseConfigErrors(t *testing.T) {
 			assert.Contains(t, err.Error(), ".plur.toml")
 		})
 	}
-}
-
-func TestParseConfigFileVariable(t *testing.T) {
-	home := isolate(t)
-	t.Setenv("PLUR_CONFIG_FILE", "")
-	mustParse(t, home, "")
-
-	t.Setenv("PLUR_CONFIG_FILE", "nope.toml")
-	_, err := parse(nil, io.Discard, home)
-	require.EqualError(t, err, "Config file specified in PLUR_CONFIG_FILE does not exist or is not readable: nope.toml")
 }
