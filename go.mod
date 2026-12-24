@@ -4,9 +4,9 @@ go 1.27.5
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/alecthomas/kong v1.17.0
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/stretchr/testify v1.12.1
+	github.com/xo/ox v0.10.2
 	go.uber.org/goleak v1.3.0
 	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1

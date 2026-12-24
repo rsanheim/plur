@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	stdruntime "runtime"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/rsanheim/plur/internal/buildinfo"
 	"github.com/rsanheim/plur/internal/config"
 	"github.com/rsanheim/plur/internal/runtime"
@@ -162,9 +162,12 @@ func checkConfiguration(globalConfig *config.GlobalConfig, runtimeConfig *runtim
 		fmt.Println("    Using defaults (no configuration files found)")
 	} else {
 		envFile := os.Getenv("PLUR_CONFIG_FILE")
+		if envFile != "" {
+			envFile, _ = filepath.Abs(envFile)
+		}
 		for _, loaded := range globalConfig.LoadedConfigs {
 			// Check if this was from PLUR_CONFIG_FILE
-			if envFile != "" && loaded == kong.ExpandPath(envFile) {
+			if loaded == envFile {
 				fmt.Printf("    - %s (via PLUR_CONFIG_FILE)\n", loaded)
 			} else {
 				fmt.Printf("    - %s\n", loaded)

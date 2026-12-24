@@ -1,131 +1,84 @@
 package cli
 
 import (
-	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 
-	"github.com/alecthomas/kong"
+	"github.com/xo/ox"
 )
 
-func HelpPrinter(options kong.HelpOptions, ctx *kong.Context) error {
-	restoreHiddenFlags := hideIrrelevantHelpFlags(ctx.Selected())
-	defer restoreHiddenFlags()
+const rootExamples = `  plur                                     # Run the detected test suite
+  plur spec/calculator_spec.rb             # Run one file
+  plur --dry-run                           # Preview the test plan
+  plur watch find spec/calculator_spec.rb  # Preview a watch file change`
 
-	if usage, ok := customUsage(ctx); ok {
-		fmt.Fprintln(ctx.Stdout, usage)
-		options.NoAppSummary = true
+const rootFooter = `Run "plur spec --help" for the flags that select tests, such as --tag.
+Run "plur <command> --help" for more information on a command.`
+
+const watchExamples = `  plur watch                               # Watch files and run matching tests
+  plur watch find spec/calculator_spec.rb  # Preview which tests a change runs`
+
+const railsBanner = `Run a Rails command once per worker
+
+Runs the configured rails job once per worker, appending the given arguments
+literally. Each worker gets PARALLEL_TEST_GROUPS and TEST_ENV_NUMBER in its
+environment.
+
+Put plur flags before or after the command args. Use -- to pass flags through
+to rails unchanged.`
+
+const railsExamples = `  plur rails db:test:prepare
+  plur rails db:test:prepare -n 4
+  plur rails db:migrate -n 4 -- --trace`
+
+const rakeBanner = `Run a Rake task once per worker
+
+Runs the configured rake job once per worker, appending the given arguments
+literally. Each worker gets PARALLEL_TEST_GROUPS and TEST_ENV_NUMBER in its
+environment.
+
+Put plur flags before or after the command args. Use -- to pass flags through
+to rake unchanged.`
+
+const rakeExamples = `  plur rake db:setup -n 4
+  plur rake -n 1 -- --tasks`
+
+// finishHelp adds the help command and sets the layout of every help page.
+func finishHelp(root *ox.Command) error {
+	for _, cmd := range allCommands(root) {
+		help, ok := cmd.Help.(*ox.CommandHelp)
+		if !ok {
+			return fmt.Errorf("command %s: unexpected help type %T", cmd.Name, cmd.Help)
+		}
+		help.Command = helpView(root, cmd)
+		help.CommandSort = false
+		help.CommandSections = []string{daily: "Daily commands", advanced: "Advanced and setup commands"}
+		help.InheritedFlags = true
 	}
-
-	stdout := ctx.Stdout
-	var output bytes.Buffer
-	ctx.Stdout = &output
-	defer func() {
-		ctx.Stdout = stdout
-	}()
-
-	if err := kong.DefaultHelpPrinter(options, ctx); err != nil {
-		return err
-	}
-
-	_, err := fmt.Fprint(stdout, normalizeHelpSpacing(output.String()))
-	return err
+	return ox.NewHelp(root, ox.Hidden(true))
 }
 
-func normalizeHelpSpacing(help string) string {
-	// Kong formats Detail/HelpProvider text through go/doc, which inserts a
-	// blank line between an "Examples:" heading and the indented example block.
-	return strings.ReplaceAll(help, "Examples:\n\n", "Examples:\n")
-}
-
-func customUsage(ctx *kong.Context) (string, bool) {
-	selected := ctx.Selected()
-	if selected == nil {
-		return "Usage: plur [patterns...] [flags]\n       plur <command> [flags]", true
+// helpView returns cmd as its help page shows it.
+// ox gap: ox lists direct subcommands only, so `watch run` would be missing
+// from the root page, and it calls every inherited flag global, even --ignore.
+func helpView(root, cmd *ox.Command) *ox.Command {
+	view := *cmd
+	view.Commands = nil
+	for _, sub := range allCommands(cmd)[1:] {
+		if len(sub.Commands) == 0 {
+			view.Commands = append(view.Commands, &ox.Command{
+				Name: strings.Join(sub.Path(), " "), Usage: sub.Usage, Section: sub.Section,
+			})
+		}
 	}
-
-	if selected.FullPath() == "plur watch" {
-		return "Usage: plur watch [flags]\n       plur watch find <changed-file> [flags]\n       plur watch <command> [flags]", true
-	}
-
-	return "", false
-}
-
-func hideIrrelevantHelpFlags(selected *kong.Node) func() {
-	if selected == nil {
-		return func() {}
-	}
-
-	hiddenNames := irrelevantHelpFlagNames(selected.FullPath())
-	if len(hiddenNames) == 0 {
-		return func() {}
-	}
-
-	type hiddenState struct {
-		flag   *kong.Flag
-		hidden bool
-	}
-
-	states := []hiddenState{}
-	for _, group := range selected.AllFlags(false) {
-		for _, flag := range group {
-			if hiddenNames[flag.Name] {
-				states = append(states, hiddenState{flag: flag, hidden: flag.Hidden})
-				flag.Hidden = true
+	if cmd != root {
+		view.Flags = ox.Flags()
+		for g := range cmd.WalkFlags(true, true) {
+			if !slices.Contains(root.Flags.Flags, g) {
+				view.Flags.With(g)
 			}
 		}
 	}
-
-	return func() {
-		for _, state := range states {
-			state.flag.Hidden = state.hidden
-		}
-	}
-}
-
-func irrelevantHelpFlagNames(fullPath string) map[string]bool {
-	switch fullPath {
-	case "plur watch", "plur watch run", "plur watch find":
-		return map[string]bool{
-			"dry-run":    true,
-			"first-is-1": true,
-			"json":       true,
-			"workers":    true,
-		}
-	default:
-		return nil
-	}
-}
-
-func ConfigureHelpDetails() kong.Option {
-	return kong.PostBuild(func(k *kong.Kong) error {
-		k.Model.Detail = topLevelWorkflowHelp()
-		if watch := childCommand(k.Model.Node, "watch"); watch != nil {
-			watch.Detail = watchWorkflowHelp()
-		}
-		return nil
-	})
-}
-
-func childCommand(parent *kong.Node, name string) *kong.Node {
-	for _, child := range parent.Children {
-		if child.Type == kong.CommandNode && child.Name == name {
-			return child
-		}
-	}
-	return nil
-}
-
-func topLevelWorkflowHelp() string {
-	return `Examples:
-  plur                                  # Run the detected test suite
-  plur spec/calculator_spec.rb          # Run one file
-  plur --dry-run                        # Preview the test plan
-  plur watch find spec/calculator_spec.rb  # Preview a watch file change`
-}
-
-func watchWorkflowHelp() string {
-	return `Examples:
-  plur watch                            # Watch files and run matching tests
-  plur watch find spec/calculator_spec.rb  # Preview which tests a change runs`
+	return &view
 }

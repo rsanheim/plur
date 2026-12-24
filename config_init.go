@@ -5,21 +5,16 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/rsanheim/plur/internal/cli"
 	"github.com/rsanheim/plur/internal/runner"
 )
 
-type ConfigInitCmd struct {
-	Force    bool   `help:"Overwrite existing config file" default:"false"`
-	Global   bool   `help:"Create global config in home directory" default:"false"`
-	Template string `help:"Template to use (simple, rails, minitest)" default:"simple"`
-}
-
-func (c *ConfigInitCmd) Run() error {
+func runConfigInit(opts cli.Options) error {
 	var configPath string
 	var configContent string
 
 	// Determine config file path
-	if c.Global {
+	if opts.Global {
 		homeDir, err := os.UserHomeDir()
 		if err != nil {
 			return fmt.Errorf("cannot determine home directory: %w", err)
@@ -30,12 +25,12 @@ func (c *ConfigInitCmd) Run() error {
 	}
 
 	// Check if file already exists
-	if _, err := os.Stat(configPath); err == nil && !c.Force {
+	if _, err := os.Stat(configPath); err == nil && !opts.Force {
 		return fmt.Errorf("config file %s already exists (use --force to overwrite)", configPath)
 	}
 
 	// Select template content
-	switch c.Template {
+	switch opts.Template {
 	case "simple":
 		configContent = simpleConfigTemplate
 	case "rails":
@@ -43,7 +38,7 @@ func (c *ConfigInitCmd) Run() error {
 	case "minitest":
 		configContent = minitestConfigTemplate
 	default:
-		return fmt.Errorf("unknown template: %s (available: simple, rails, minitest)", c.Template)
+		return fmt.Errorf("unknown template: %s (available: simple, rails, minitest)", opts.Template)
 	}
 
 	// Write config file
@@ -51,7 +46,7 @@ func (c *ConfigInitCmd) Run() error {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
-	fmt.Printf("Created %s with %s template\n", configPath, c.Template)
+	fmt.Printf("Created %s with %s template\n", configPath, opts.Template)
 	fmt.Println("\nNext steps:")
 	fmt.Println("1. Edit the config file to match your project needs")
 	fmt.Println("2. Run 'plur doctor' to verify configuration")
