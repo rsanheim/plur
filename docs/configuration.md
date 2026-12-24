@@ -19,7 +19,7 @@ Plur automatically loads configuration from TOML files using the following order
 
 1. `~/.plur.toml` in your home directory (user-specific)
 2. `.plur.toml` in the current directory (project-specific)
-3. `PLUR_CONFIG_FILE` (if set)
+3. `PLUR_CONFIG_FILE` (if set), a path that ends in `.toml`
 
 ### Basic Example
 
