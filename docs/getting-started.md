@@ -45,18 +45,7 @@ Available platforms:
 * Linux ARM64
 * Windows x86_64 (experimental)
 
-## Updating Plur
-
-For standalone stable releases on macOS and Linux, run `plur self-update` to install the latest
-stable release. Plur uses `curl` to download the archive, verifies its SHA-256 digest and replaces
-the executable you ran. Use `plur self-update --check` or `--dry-run` to check without installing.
-
-For Homebrew, run `brew upgrade rsanheim/tap/plur`. For mise, run
-`mise upgrade --bump github:rsanheim/plur` to update the version in your config. If you use
-the `plur` alias, run `mise upgrade --bump plur` instead.
-
-For other managed installations, update through your package manager. Windows supports `--check`
-and manual downloads.
+Run `plur self-update` to update a standalone installation on macOS or Linux.
 
 ## Verify
 
