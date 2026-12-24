@@ -12,7 +12,6 @@
   * *Breaking:* An invalid value in an environment variable or config file, such as `PLUR_WORKERS=0`, `PLUR_COLOR=purple`, or `workers = 0`, always exits 1. Some of these exited 80.
   * *Breaking:* Commands that take no `--` arguments reject them with exit status 80. `rails:init` accepted them, and other commands exited 1.
   * `-Cdir` changes directory. Before, Plur accepted it and ran in the current directory.
-  * `-C` can repeat, as in git. Before, Plur used only the first one.
   * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
   * Usage errors name the flag and the help page to read, and suggest commands as well as flags. A flag of another command says where it belongs.
   * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`.

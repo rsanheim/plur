@@ -322,7 +322,7 @@ func TestParseVersionSkipsConfig(t *testing.T) {
 }
 
 func TestParseChangeDir(t *testing.T) {
-	for _, line := range []string{"-C sub", "-C=sub", "-Csub", "--change-dir sub", "--change-dir=sub", "doctor -C sub", "-C . -C sub"} {
+	for _, line := range []string{"-C sub", "-C=sub", "-Csub", "--change-dir sub", "--change-dir=sub", "doctor -C sub"} {
 		t.Run(line, func(t *testing.T) {
 			home := isolate(t)
 			require.NoError(t, os.Mkdir("sub", 0o700))

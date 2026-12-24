@@ -106,10 +106,7 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 		return inv, nil // the version needs no config
 	}
 
-	for _, dir := range inv.Options.ChangeDir {
-		if dir == "" {
-			continue // like git -C
-		}
+	if dir := inv.Options.ChangeDir; dir != "" {
 		if err := os.Chdir(dir); err != nil {
 			return nil, fmt.Errorf("failed to change directory to %s: %w", dir, err)
 		}

@@ -31,7 +31,7 @@ package cli
 //	Run "plur <command> --help" for more information on a command.
 type Options struct {
 	// Change to directory before running (like git -C)
-	ChangeDir []string `ox:",short:C,spec:DIR,noconfig"`
+	ChangeDir string `ox:",short:C,spec:DIR,noconfig"`
 	// When to color output; auto detects a terminal ($PLUR_COLOR)
 	Color string `ox:",spec:auto|always|never,default:auto,env:PLUR_COLOR"`
 	// How to render the run; auto is progress on a terminal, summary otherwise ($PLUR_FORMATTER)
