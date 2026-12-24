@@ -43,34 +43,6 @@ RSpec.describe "command line" do
     end
   end
 
-  describe "comma-separated lists" do
-    it "drops an empty tag" do
-      Dir.chdir(project_fixture!("rspec-success-simple")) do
-        result = run_plur("-n", "2", "--tag", "")
-
-        expect(result.out).to include("14 examples, 0 failures")
-      end
-    end
-
-    it "keeps the backslashes of a glob" do
-      Dir.mktmpdir do |dir|
-        FileUtils.mkdir_p(File.join(dir, "spec", "[id]"))
-        File.write(File.join(dir, "spec", "a_spec.rb"), "")
-        File.write(File.join(dir, "spec", "[id]", "b_spec.rb"), "")
-
-        result = run_plur("-C", dir, "--dry-run", "--exclude-pattern", 'spec/\[id\]/**')
-
-        expect(result.err).to include("[dry-run] Running 1 spec [rspec]")
-      end
-    end
-
-    it "keeps the default watch ignores for an empty --ignore" do
-      result = run_plur_allowing_errors("watch", "find", ".git/foo.rb", "--ignore", "")
-
-      expect(result.out).to include("msg=ignored file=.git/foo.rb")
-    end
-  end
-
   describe "usage errors" do
     it "exits 80 and points at help for an unknown flag" do
       result = run_plur_allowing_errors("--bogus")

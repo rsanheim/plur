@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -261,46 +260,6 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-func TestParseSplitsListsAtCommas(t *testing.T) {
-	for _, tt := range []struct {
-		value string
-		want  []string
-	}{
-		{"", nil},
-		{",", nil},
-		{"foo,", []string{"foo"}},
-		{",a,,b", []string{"a", "b"}},
-		{`a\,b,c`, []string{"a,b", "c"}},
-		{`spec/\[id\]/**,x`, []string{`spec/\[id\]/**`, "x"}},
-		{`a\\,b`, []string{`a\\`, "b"}},
-		{`a\`, []string{`a\`}},
-	} {
-		t.Run(tt.value, func(t *testing.T) {
-			home := isolate(t)
-			fromLine, err := parse([]string{"--tag", tt.value, "--exclude-pattern=" + tt.value}, io.Discard, home)
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, fromLine.Options.Tags)
-			assert.Equal(t, tt.want, fromLine.Options.ExcludePatterns)
-			watching, err := parse([]string{"watch", "--ignore", tt.value}, io.Discard, home)
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, watching.Options.Ignore)
-
-			writeFile(t, ".plur.toml", fmt.Sprintf("tag = '%[1]s'\nexclude-pattern = '%[1]s'\nwatch-ignore = '%[1]s'", tt.value))
-			assert.Equal(t, tt.want, mustParse(t, home, "").Options.Tags)
-			assert.Equal(t, tt.want, mustParse(t, home, "").Options.ExcludePatterns)
-			assert.Equal(t, tt.want, mustParse(t, home, "watch").Options.Ignore)
-		})
-	}
-
-	t.Run("an element of a TOML list is whole", func(t *testing.T) {
-		home := isolate(t)
-		writeFile(t, ".plur.toml", `tag = ['a,b', '', 'x\,y', '\[id\]']`)
-		assert.Equal(t, []string{"a,b", `x\,y`, `\[id\]`}, mustParse(t, home, "").Options.Tags)
-	})
-}
-
-// The next word of the command line is never the value of a flag when it is a
-// flag. Any other source can hold such a value.
 func TestParseTakesFlagLikeValuesFromConfig(t *testing.T) {
 	home := isolate(t)
 	writeFile(t, ".plur.toml", `

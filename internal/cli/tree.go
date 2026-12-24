@@ -45,11 +45,6 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 		}
 		return nil
 	})
-	for _, g := range allFlags(root) {
-		if list, ok := map[string]*[]string{"tag": &o.Tags, "exclude-pattern": &o.ExcludePatterns, "ignore": &o.Ignore}[g.Name]; ok {
-			g.Binds = []ox.Binder{&listVar{list: list}}
-		}
-	}
 
 	// ox gap: ox has no default subcommand. So `plur` takes the flags of
 	// `plur spec`, and `plur watch` those of `plur watch run`. Env and config

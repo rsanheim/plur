@@ -116,7 +116,9 @@ func buildTagArgs(tags []string) []string {
 	}
 	args := make([]string, 0, len(tags)*2)
 	for _, tag := range tags {
-		args = append(args, "--tag", tag)
+		if tag != "" { // rspec crashes on an empty tag
+			args = append(args, "--tag", tag)
+		}
 	}
 	return args
 }
