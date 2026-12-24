@@ -4,6 +4,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -46,7 +47,7 @@ type Invocation struct {
 }
 
 // ErrHelp means that Parse wrote help to stdout and there is nothing to run.
-var ErrHelp = errors.New("help requested")
+var ErrHelp = ox.ErrExit
 
 // Parse resolves argv. It applies -C to the process before it looks for config
 // files. An error is ErrHelp, a *UsageError, a *ConfigError, or a plain error
@@ -69,32 +70,26 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	c.Interpolate = nil
 
 	args, nextFlag := cutAtMissingValue(c.Root, args)
-	// Continue is where ox names the command that rejected a flag. The parse
-	// goes on after a bad value, because a later --help wins.
+	// Continue is where ox names the command that rejected a flag.
 	var failed error
 	c.Continue = func(cmd *ox.Command, err error) bool {
 		if cmd.OnErr == ox.OnErrContinue {
 			return true
 		}
 		failed = cmp.Or(failed, flagError(cmd, err, nextFlag))
-		fe, ok := errors.AsType[*ox.FlagError](err)
-		return ok && fe.Kind == ox.ErrInvalidValue
+		return false
 	}
+	// ox leaves the width of the terminal to the program
+	ox.DefaultWrapWidth = min(max(columns(stdout), 72), 120)
 
 	c.Exec, c.Args, err = ox.Parse(c, c.Root, args)
 	switch {
+	case errors.Is(err, ErrHelp):
+		return nil, ErrHelp
 	case err != nil:
 		return nil, cmp.Or(failed, err)
 	case c.Exec.Special == "help":
-		cmd, err := helpTopic(c.Root, c.Args)
-		if err != nil {
-			return nil, err
-		}
-		return nil, writeHelp(c, cmd, stdout)
-	case inv.Options.Help:
-		return nil, writeHelp(c, c.Exec, stdout)
-	case failed != nil:
-		return nil, failed
+		return nil, c.Run(context.Background())
 	}
 
 	if err := checkSubcommand(c.Exec, c.Args); err != nil {

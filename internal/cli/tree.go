@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/xo/ox"
 )
@@ -63,16 +65,36 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 		share(watch, flag(name), ox.Hidden(true))
 	}
 
-	for _, cmd := range allCommands(root) {
-		if len(cmd.Commands) == 0 && len(cmd.Positional) == 0 {
-			apply(cmd, ox.ValidArgs(0, 0))
-		}
-	}
-	return c, errors.Join(err,
+	err = errors.Join(err, ox.ApplyPost(root, ox.Help(ox.CommandSort(false), ox.InheritedFlags(true))),
 		// the Usage section of a doc comment is one line
 		ox.ApplyPost(root, ox.Spec("[patterns...] [flags]\n  plur <command> [flags]")),
-		ox.ApplyPost(watch, ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]")),
-		finishHelp(root))
+		ox.ApplyPost(watch, ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]")))
+
+	for _, cmd := range allCommands(root) {
+		if len(cmd.Commands) == 0 && len(cmd.Positional) == 0 && cmd.Special == "" {
+			apply(cmd, ox.ValidArgs(0, 0))
+		}
+		if help, ok := cmd.Help.(*ox.CommandHelp); ok {
+			help.Command = helpView(cmd)
+			help.Banner = cmp.Or(help.Banner, cmd.Usage)
+		}
+	}
+	return c, err
+}
+
+// helpView returns cmd with every command below it that runs, such as
+// `watch run`, where the help of ox lists the direct subcommands.
+func helpView(cmd *ox.Command) *ox.Command {
+	view := *cmd
+	view.Commands = nil
+	for _, sub := range allCommands(cmd)[1:] {
+		if len(sub.Commands) == 0 && sub.Special == "" {
+			run := *sub
+			run.Name = strings.Join(sub.Path(), " ")
+			view.Commands = append(view.Commands, &run)
+		}
+	}
+	return &view
 }
 
 // allCommands lists cmd and every command below it.

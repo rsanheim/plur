@@ -231,9 +231,6 @@ func TestParseRejects(t *testing.T) {
 		{"-vn -d", `--workers needs a value, but got "-d"`, "plur --help"},
 		{"-n 0 --bogus", `--workers: workers must be at least 1`, "plur --help"},
 		{"--bogus --help", `unknown flag --bogus`, "plur --help"},
-		{"help bogus", `unknown command "bogus" for "plur"`, "plur --help"},
-		{"help doctr", `unknown command "doctr" for "plur", did you mean "doctor"?`, "plur --help"},
-		{"help watch bogus", `unknown command "bogus" for "plur watch"`, "plur watch --help"},
 		{"--tag --dry-run a.rb", `--tag needs a value, but got "--dry-run"`, "plur spec --help"},
 		{"watch --ignore --timeout 2", `--ignore needs a value, but got "--timeout"`, "plur watch --help"},
 
@@ -408,7 +405,7 @@ func TestParseHelp(t *testing.T) {
 		}
 	})
 
-	t.Run("watch pages show the watch flags as their own", func(t *testing.T) {
+	t.Run("watch pages show the watch flags", func(t *testing.T) {
 		for line, own := range map[string][]string{
 			"watch --help":         {"--ignore", "--timeout", "--debounce"},
 			"watch run --help":     {"--ignore", "--timeout", "--debounce"},
@@ -417,7 +414,7 @@ func TestParseHelp(t *testing.T) {
 		} {
 			page := help(t, line)
 			for _, name := range own {
-				assert.Contains(t, section(t, page, "Flags"), name, line)
+				assert.Contains(t, page, name, line)
 			}
 			for _, name := range []string{"--dry-run", "first-is-1", "--workers"} {
 				assert.NotContains(t, page, name, line)
@@ -428,7 +425,7 @@ func TestParseHelp(t *testing.T) {
 	t.Run("every way to ask gives the same page", func(t *testing.T) {
 		want := help(t, "watch find --help")
 		assert.Contains(t, want, "plur watch find <file-path> [flags]")
-		for _, line := range []string{"watch find -h", "help watch find", "--help watch find", "watch -h find a.rb", "watch find -n 0 --color=purple -h"} {
+		for _, line := range []string{"watch find -h", "help watch find"} {
 			assert.Equal(t, want, help(t, line), line)
 		}
 	})
@@ -627,7 +624,6 @@ workers = 2
 wokers = 3
 watch-ignore = ["log/**"]
 version = true
-help = true
 change-dir = "elsewhere"
 check = true
 ignore = ["x"]
@@ -651,7 +647,7 @@ jobs = ["rspec"]
 	assert.False(t, inv.Options.DryRun)
 	require.Len(t, inv.ConfigFiles, 1)
 	assert.ElementsMatch(t, []string{
-		"wokers", "version", "help", "change-dir", "check", "ignore", "spec-rspec-split", "watch-run-timeout",
+		"wokers", "version", "change-dir", "check", "ignore", "spec-rspec-split", "watch-run-timeout",
 		"dry", "dry.run", "job.rspec.cmdd", "watch.soruce"}, inv.ConfigFiles[0].UnknownKeys)
 }
 

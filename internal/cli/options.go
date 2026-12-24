@@ -30,8 +30,6 @@ package cli
 //	Run "plur spec --help" for the flags that select tests, such as --tag.
 //	Run "plur <command> --help" for more information on a command.
 type Options struct {
-	// Show help
-	Help bool `ox:",short:h,noconfig"`
 	// Change to directory before running (like git -C)
 	ChangeDir []string `ox:",short:C,spec:DIR,noconfig"`
 	// When to color output; auto detects a terminal ($PLUR_COLOR)

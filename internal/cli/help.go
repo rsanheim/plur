@@ -1,88 +1,12 @@
 package cli
 
 import (
-	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strconv"
-	"strings"
 
-	"github.com/xo/ox"
 	"golang.org/x/term"
 )
-
-// finishHelp adds the help command and sets the layout of every help page.
-func finishHelp(root *ox.Command) error {
-	for _, cmd := range allCommands(root) {
-		if err := ox.ApplyPost(cmd, ox.CommandSort(false), ox.InheritedFlags(true)); err != nil {
-			return err
-		}
-		help, ok := cmd.Help.(*ox.CommandHelp)
-		if !ok {
-			return fmt.Errorf("command %s: unexpected help type %T", cmd.Name, cmd.Help)
-		}
-		help.Command = helpView(root, cmd)
-		if help.Banner == "" {
-			help.Banner = cmd.Usage
-		}
-	}
-	return ox.NewHelp(root, ox.Hidden(true))
-}
-
-// helpView returns cmd as its help page shows it. plur lists every command
-// that runs, such as `watch run`, where ox lists the direct subcommands, and it
-// keeps the flags of a parent command, such as --ignore, out of the global ones.
-func helpView(root, cmd *ox.Command) *ox.Command {
-	view := *cmd
-	view.Commands = nil
-	for _, sub := range allCommands(cmd)[1:] {
-		if len(sub.Commands) == 0 {
-			view.Commands = append(view.Commands, &ox.Command{
-				Name: strings.Join(sub.Path(), " "), Usage: sub.Usage, Section: sub.Section,
-			})
-		}
-	}
-	if cmd != root {
-		// ox gap: ox misaligns wrapped text in a section where no flag has a
-		// short name, so -h, --help goes with the command's own flags
-		view.Flags = ox.Flags()
-		for g := range cmd.WalkFlags(true, true) {
-			if !slices.Contains(root.Flags.Flags, g) {
-				view.Flags.With(g)
-			}
-		}
-		view.Flags.With(root.Flag("help", false, false))
-	}
-	return &view
-}
-
-// helpTopic returns the command that `plur help <words>` asks about. A wrong
-// word is an error, where the help command of ox shows the nearest command.
-func helpTopic(root *ox.Command, words []string) (*ox.Command, error) {
-	cmd := root
-	for _, word := range words {
-		if len(cmd.Commands) == 0 {
-			break // an operand, as in `plur help spec a_spec.rb`
-		}
-		next := cmd.Command(word)
-		if next == nil {
-			return nil, unknownCommandError(cmd, word)
-		}
-		cmd = next
-	}
-	return cmd, nil
-}
-
-// writeHelp writes the help page of cmd. It returns ErrHelp when that worked.
-func writeHelp(c *ox.Context, cmd *ox.Command, stdout io.Writer) error {
-	// ox leaves the width of the terminal to the program
-	ox.DefaultWrapWidth = min(max(columns(stdout), 72), 120)
-	if _, err := cmd.HelpContext(c).WriteTo(stdout); err != nil {
-		return err
-	}
-	return ErrHelp
-}
 
 // columns returns the width of the terminal, or 95, the width that ox uses, when
 // there is no terminal.
