@@ -127,6 +127,7 @@ func TestParseAccepts(t *testing.T) {
 func TestParseRejects(t *testing.T) {
 	const passthrough = "passthrough args via -- are only supported for the spec, rails, and rake commands"
 	const workers = "workers must be at least 1"
+	const flagAsValue = "expected a value, not a flag"
 	for line, message := range map[string]string{
 		"doctor -- --trace":     passthrough,
 		"watch -- --timeout 2":  passthrough,
@@ -136,6 +137,9 @@ func TestParseRejects(t *testing.T) {
 		"--formatter=bogus":     `allowed values: "auto", "progress", "summary"`,
 		"--color":               "--color needs a value; use --color=auto, --color=always, or --color=never",
 		"--no-color":            "--no-color is no longer supported; use --color=never",
+		"--tag --dry-run":       flagAsValue,
+		"spec --tag --dry-run":  flagAsValue,
+		"watch --ignore -d":     flagAsValue,
 	} {
 		t.Run(line, func(t *testing.T) {
 			_, err := parse(strings.Fields(line), io.Discard, isolate(t))
