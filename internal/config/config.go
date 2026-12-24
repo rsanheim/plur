@@ -1,12 +1,25 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/rsanheim/plur/internal/term"
 )
+
+// WorkerCount is the requested number of workers, before grouping files.
+type WorkerCount int
+
+const DefaultWorkerCount WorkerCount = 4
+
+func (n WorkerCount) Validate() error {
+	if n < 1 {
+		return errors.New("workers must be at least 1")
+	}
+	return nil
+}
 
 // GlobalConfig holds settings that are truly global across all commands
 type GlobalConfig struct {
@@ -17,7 +30,7 @@ type GlobalConfig struct {
 	Debug       bool
 	Verbose     bool
 	DryRun      bool
-	WorkerCount int
+	WorkerCount WorkerCount
 	RuntimeDir  string
 	FirstIs1    bool // Start TEST_ENV_NUMBER at 1 instead of empty string
 	RspecTrace  bool // Prefix stdout/stderr with source file path (RSpec only)

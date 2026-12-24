@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/rsanheim/plur/internal/runner"
+	"github.com/rsanheim/plur/internal/config"
 	"github.com/rsanheim/plur/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -59,7 +59,7 @@ func TestCommands(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, c.Exec.Exec)
 			assert.Equal(t, args[:len(args)-len(c.Args)], c.Exec.Path())
-			assert.Equal(t, runner.DefaultWorkerCount, p.globalConfig.WorkerCount)
+			assert.Equal(t, config.DefaultWorkerCount, p.globalConfig.WorkerCount)
 			assert.Equal(t, os.Getenv("PLUR_HOME"), p.globalConfig.ConfigPaths.PlurHome)
 			assert.DirExists(t, p.globalConfig.ConfigPaths.RuntimeDir)
 			assert.Contains(t, p.runtimeConfig.Jobs, "rspec")
@@ -71,13 +71,15 @@ func TestWorkers(t *testing.T) {
 	for _, tt := range []struct {
 		name, config, parallel, workers string
 		args                            []string
-		want                            int
+		want                            config.WorkerCount
 	}{
-		{"default", "", "", "", nil, runner.DefaultWorkerCount},
+		{"default", "", "", "", nil, config.DefaultWorkerCount},
 		{"config", "6", "", "", nil, 6},
 		{"fallback", "6", "7", "", nil, 7},
 		{"env", "6", "7", "8", []string{"doctor"}, 8},
 		{"cli", "6", "7", "8", []string{"spec", "-n=3"}, 3},
+		{"serial", "", "", "", []string{"-n1"}, 1},
+		{"empty cli", "", "", "", []string{"--workers="}, 0},
 		{"invalid config", "0", "", "", nil, 0},
 		{"invalid env", "", "-2", "", nil, 0},
 		{"invalid cli", "", "", "", []string{"-n0"}, 0},
@@ -187,5 +189,5 @@ tag = ["$USER"]
 	require.NoError(t, err)
 	assert.True(t, p.DryRun)
 	assert.Equal(t, []string{"$USER"}, p.Spec.Tags)
-	assert.Equal(t, 3, p.Workers)
+	assert.Equal(t, config.WorkerCount(3), p.Workers)
 }

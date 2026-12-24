@@ -44,9 +44,9 @@ type PlurCLI struct {
 }
 
 type RunFlags struct {
-	DryRun   bool `ox:"Print what would run without executing it,local"`
-	FirstIs1 bool `ox:"Start TEST_ENV_NUMBER at 1 instead of an empty string,name:first-is-1,negatable,default:true,local"`
-	Workers  int  `ox:"Number of parallel workers,short:n,env:PLUR_WORKERS,local"`
+	DryRun   bool               `ox:"Print what would run without executing it,local"`
+	FirstIs1 bool               `ox:"Start TEST_ENV_NUMBER at 1 instead of an empty string,name:first-is-1,negatable,default:true,local"`
+	Workers  config.WorkerCount `ox:"Number of parallel workers,short:n,env:PLUR_WORKERS,local"`
 }
 
 type SpecFlags struct {

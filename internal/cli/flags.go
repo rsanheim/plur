@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rsanheim/plur/internal/runner"
+	"github.com/rsanheim/plur/internal/config"
 	"github.com/xo/ox"
 )
 
@@ -23,11 +23,11 @@ func ConfigureFlags(root *ox.Command) error {
 	for _, f := range flags {
 		switch {
 		case f.Name == "workers":
-			f.Def = runner.DefaultWorkerCount
+			f.Def = int(config.DefaultWorkerCount)
 			if _, ok := os.LookupEnv(f.EnvVar); !ok {
 				f.EnvVar = "PARALLEL_TEST_PROCESSORS"
 			}
-			f.Valid = append(f.Valid, positiveWorkers)
+			f.Valid = append(f.Valid, validateWorkers)
 		case f.Name == "tag":
 			f.Valid = append(f.Valid, validateTag)
 		case f.Type == ox.StringT || (f.Type == ox.SliceT && f.Elem == ox.StringT):
@@ -49,11 +49,9 @@ func declaredFlags(cmd *ox.Command) []*ox.Flag {
 	return flags
 }
 
-func positiveWorkers(v any) error {
-	if n, ok := v.(int); !ok || n < 1 {
-		return errors.New("workers must be at least 1")
-	}
-	return nil
+func validateWorkers(v any) error {
+	n, _ := v.(int)
+	return config.WorkerCount(n).Validate()
 }
 
 func validateTag(v any) error {
