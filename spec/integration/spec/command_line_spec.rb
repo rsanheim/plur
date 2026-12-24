@@ -1,0 +1,52 @@
+require "spec_helper"
+
+RSpec.describe "command line" do
+  describe "flags between operands" do
+    it "runs every spec path around a flag" do
+      result = run_plur("-C", default_ruby_dir, "--dry-run", "spec/calculator_spec.rb", "-n", "2", "spec/counter_spec.rb")
+
+      expect(result.err).to include("[dry-run] Running 2 specs [rspec] in parallel using 2 workers")
+      expect(result.err).to include("spec/calculator_spec.rb")
+      expect(result.err).to include("spec/counter_spec.rb")
+    end
+
+    it "passes every rails task around a flag, in order" do
+      result = run_plur("-C", default_rails_dir, "--dry-run", "rails", "db:migrate", "-n", "3", "db:seed")
+
+      expect(result.err).to include("[dry-run] Worker 2:")
+      expect(result.err).to include("bin/rails db:migrate db:seed")
+    end
+
+    it "takes --debug after the flags of watch run" do
+      result = run_plur("-C", default_ruby_dir, "watch", "run", "--timeout", "1", "--debug")
+
+      expect(result.err).to include("DEBUG - plur in timeout mode - with auto exit after 1 seconds")
+    end
+  end
+
+  describe "values attached to a short flag" do
+    it "takes -n4 and -n=4" do
+      expect(run_plur("-C", default_ruby_dir, "--dry-run", "-n4").err).to include("using 4 workers")
+      expect(run_plur("-C", default_ruby_dir, "--dry-run", "-n=4").err).to include("using 4 workers")
+    end
+
+    it "loads the config of the directory in -Cdir" do
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "sub"))
+        File.write(File.join(dir, ".plur.toml"), "workers = 7")
+        File.write(File.join(dir, "sub", ".plur.toml"), "workers = 3")
+
+        Dir.chdir(dir) do
+          expect(run_plur("-Csub", "doctor").out).to match(/Workers:\s+3$/)
+        end
+      end
+    end
+  end
+
+  it "prints the same version line for --version and version, without a newline" do
+    result = run_plur("--version")
+
+    expect(result.out).to match(/\Aplur version=\S+\z/)
+    expect(run_plur("version").out).to eq(result.out)
+  end
+end

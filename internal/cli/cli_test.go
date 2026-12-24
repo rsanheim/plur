@@ -1,0 +1,360 @@
+package cli
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/rsanheim/plur/internal/runner"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// isolate gives the test an empty project directory and home, and no plur
+// settings in the environment. It returns the home.
+func isolate(t *testing.T) string {
+	t.Helper()
+	for _, name := range []string{
+		"PLUR_COLOR", "PLUR_FORMATTER", "PLUR_DEBUG", "PLUR_WORKERS", "PARALLEL_TEST_PROCESSORS",
+		"PLUR_RSPEC_SPLIT", "PLUR_DEV_PROFILE", "PLUR_CONFIG_FILE", "NO_COLOR",
+	} {
+		t.Setenv(name, "") // restores the variable after the test
+		require.NoError(t, os.Unsetenv(name))
+	}
+	t.Chdir(t.TempDir())
+	return t.TempDir()
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+}
+
+func mustParse(t *testing.T, home, line string) *Invocation {
+	t.Helper()
+	inv, err := parse(strings.Fields(line), io.Discard, home)
+	require.NoError(t, err)
+	return inv
+}
+
+func TestGeneratedDocsAreCurrent(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "oxdoc_gen.go")
+	output, err := exec.Command("go", "run", "github.com/xo/ox/cmd/oxdoc", "-o", out, ".").CombinedOutput()
+	require.NoError(t, err, string(output))
+	want, err := os.ReadFile(out)
+	require.NoError(t, err)
+	got, err := os.ReadFile("oxdoc_gen.go")
+	require.NoError(t, err)
+	assert.Equal(t, string(want), string(got), "run go generate ./internal/cli")
+}
+
+type acceptedCase struct {
+	line string
+	want Command
+	args []string
+	tail []string
+	opts func(*Options)
+}
+
+func TestParseAccepts(t *testing.T) {
+	for _, tt := range []acceptedCase{
+		{line: "", want: Spec},
+		{line: "spec", want: Spec},
+		{line: "--verbose spec", want: Spec, opts: func(o *Options) { o.Verbose = true }},
+		{line: "spec --verbose", want: Spec, opts: func(o *Options) { o.Verbose = true }},
+		{line: "--tag slow a.rb --tag fast", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
+		{line: "--tag slow spec --tag fast a.rb", want: Spec, args: []string{"a.rb"}, opts: func(o *Options) { o.Tags = []string{"slow", "fast"} }},
+		{line: "spec --tag a,b", want: Spec, opts: func(o *Options) { o.Tags = []string{"a", "b"} }},
+		{line: "--rspec-split", want: Spec, opts: func(o *Options) { o.RspecSplit = true }},
+		{line: "spec --rspec-split", want: Spec, opts: func(o *Options) { o.RspecSplit = true }},
+		{line: "a.rb -n 3 b.rb", want: Spec, args: []string{"a.rb", "b.rb"}, opts: func(o *Options) { o.Workers = 3 }},
+		{line: "rails db:migrate -n 3 db:seed", want: Rails, args: []string{"db:migrate", "db:seed"}, opts: func(o *Options) { o.Workers = 3 }},
+		{line: "-n8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
+		{line: "-n=8", want: Spec, opts: func(o *Options) { o.Workers = 8 }},
+		{line: "-vn8 rails db:test:prepare", want: Rails, args: []string{"db:test:prepare"}, opts: func(o *Options) { o.Workers = 8; o.Verbose = true }},
+		{line: "-fsummary", want: Spec, opts: func(o *Options) { o.Formatter = "summary" }},
+		{line: "a.rb -f summary -- --seed 1 --tag fast", want: Spec, args: []string{"a.rb"}, tail: []string{"--seed", "1", "--tag", "fast"}, opts: func(o *Options) { o.Formatter = "summary" }},
+		{line: "-- watch --timeout 2", want: Spec, tail: []string{"watch", "--timeout", "2"}},
+		{line: "rails db:migrate -n 3 -- --trace", want: Rails, args: []string{"db:migrate"}, tail: []string{"--trace"}, opts: func(o *Options) { o.Workers = 3 }},
+		{line: "rake -n 1 -- --tasks", want: Rake, tail: []string{"--tasks"}, opts: func(o *Options) { o.Workers = 1 }},
+		{line: "rails db:prepare --no-first-is-1", want: Rails, args: []string{"db:prepare"}, opts: func(o *Options) { o.FirstIs1 = false }},
+		{line: "watch", want: WatchRun},
+		{line: "watch --timeout 2", want: WatchRun, opts: func(o *Options) { o.Timeout = 2 }},
+		{line: "watch run --timeout 2", want: WatchRun, opts: func(o *Options) { o.Timeout = 2 }},
+		{line: "watch --ignore a find file.rb --ignore b", want: WatchFind, args: []string{"file.rb"}, opts: func(o *Options) { o.Ignore = []string{"a", "b"} }},
+		{line: "watch install", want: WatchInstall},
+		{line: "doctor --verbose", want: Doctor, opts: func(o *Options) { o.Verbose = true }},
+		{line: "rails:init", want: RailsInit},
+		{line: "self-update --check", want: SelfUpdate, opts: func(o *Options) { o.Check = true }},
+		{line: "config init", want: ConfigInit, opts: func(o *Options) { o.Template = "simple" }},
+		{line: "spec/ --color=never", want: Spec, args: []string{"spec/"}, opts: func(o *Options) { o.Color = "never" }},
+		{line: "--color=true", want: Spec, opts: func(o *Options) { o.Color = "true" }},
+		{line: "--version", want: Version, opts: func(o *Options) { *o = Options{Version: true} }},
+		{line: "version", want: Version, opts: func(o *Options) { *o = Options{} }},
+	} {
+		t.Run(tt.line, func(t *testing.T) {
+			inv := mustParse(t, isolate(t), tt.line)
+
+			want := Options{Color: "auto", Formatter: "auto", FirstIs1: true, Workers: runner.DefaultWorkerCount}
+			if strings.HasPrefix(string(tt.want), "watch") {
+				want.Debounce = 30
+			}
+			if tt.opts != nil {
+				tt.opts(&want)
+			}
+			switch {
+			case len(tt.args) == 0:
+			case tt.want == Spec:
+				want.Patterns = tt.args
+			case tt.want == WatchFind:
+				want.FilePath = tt.args[0]
+			case tt.want == Rails:
+				want.RailsCommand.Args = tt.args
+			case tt.want == Rake:
+				want.RakeCommand.Args = tt.args
+			}
+			assert.Equal(t, tt.want, inv.Command)
+			assert.Equal(t, want, inv.Options)
+			assert.Equal(t, append([]string{}, tt.tail...), append([]string{}, inv.Passthrough...))
+		})
+	}
+}
+
+func TestParseRejects(t *testing.T) {
+	const passthrough = "passthrough args via -- are only supported for the spec, rails, and rake commands"
+	const workers = "workers must be at least 1"
+	const dryRunAsValue = `invalid value: "--dry-run" (expected a value)`
+	for line, message := range map[string]string{
+		"doctor -- --trace":     passthrough,
+		"watch -- --timeout 2":  passthrough,
+		"rails:init -- --trace": passthrough,
+		"--workers=0":           workers,
+		"-n -1":                 workers,
+		"--formatter=bogus":     `allowed values: "auto", "progress", "summary"`,
+		"--color":               "--color needs a value; use --color=auto, --color=always, or --color=never",
+		"--no-color":            "--no-color is no longer supported; use --color=never",
+		"--tag --dry-run":       dryRunAsValue,
+		"spec --tag --dry-run":  dryRunAsValue,
+	} {
+		t.Run(line, func(t *testing.T) {
+			_, err := parse(strings.Fields(line), io.Discard, isolate(t))
+			var usage *UsageError
+			require.ErrorAs(t, err, &usage)
+			assert.ErrorContains(t, err, message)
+		})
+	}
+}
+
+func TestParseHelpMarksRspecSplitExperimental(t *testing.T) {
+	var out bytes.Buffer
+	_, err := parse([]string{"spec", "--help"}, &out, isolate(t))
+	require.ErrorIs(t, err, ErrHelp)
+	assert.Regexp(t, `--rspec-split\s+EXPERIMENTAL`, out.String())
+}
+
+func TestParseReadsEnv(t *testing.T) {
+	home := isolate(t)
+	t.Setenv("PLUR_COLOR", "always")
+	t.Setenv("PLUR_FORMATTER", "summary")
+	t.Setenv("PLUR_DEBUG", "1")
+	t.Setenv("PLUR_RSPEC_SPLIT", "1")
+	t.Setenv("PLUR_DEV_PROFILE", "prof")
+
+	for _, line := range []string{"", "spec"} {
+		opts := mustParse(t, home, line).Options
+		assert.Equal(t, "always", opts.Color)
+		assert.Equal(t, "summary", opts.Formatter)
+		assert.True(t, opts.Debug)
+		assert.True(t, opts.RspecSplit)
+		assert.Equal(t, "prof", opts.DevProfile)
+	}
+	assert.False(t, mustParse(t, home, "--rspec-split=false").Options.RspecSplit)
+
+	t.Setenv("PLUR_DEBUG", "0")
+	assert.False(t, mustParse(t, home, "").Options.Debug)
+
+	t.Setenv("PLUR_RSPEC_SPLIT", "junk")
+	_, err := parse(nil, io.Discard, home)
+	var configErr *ConfigError
+	require.ErrorAs(t, err, &configErr)
+	assert.ErrorContains(t, err, "--rspec-split: $PLUR_RSPEC_SPLIT: invalid value")
+}
+
+// CLI flag > PLUR_WORKERS > PARALLEL_TEST_PROCESSORS > config > default.
+func TestParseWorkerPrecedence(t *testing.T) {
+	home := isolate(t)
+	assert.Equal(t, runner.DefaultWorkerCount, mustParse(t, home, "").Options.Workers)
+
+	writeFile(t, ".plur.toml", "workers = 8")
+	assert.Equal(t, 8, mustParse(t, home, "").Options.Workers)
+
+	t.Setenv("PARALLEL_TEST_PROCESSORS", "9")
+	assert.Equal(t, 9, mustParse(t, home, "").Options.Workers)
+
+	t.Setenv("PLUR_WORKERS", "5")
+	assert.Equal(t, 5, mustParse(t, home, "").Options.Workers)
+	assert.Equal(t, 2, mustParse(t, home, "-n 2").Options.Workers)
+}
+
+func TestParseRejectsWorkersBelowOne(t *testing.T) {
+	home := isolate(t)
+	writeFile(t, ".plur.toml", "workers = 0")
+	_, err := parse(nil, io.Discard, home)
+	require.ErrorContains(t, err, "workers must be at least 1")
+
+	t.Setenv("PLUR_WORKERS", "-1")
+	_, err = parse(nil, io.Discard, home)
+	require.ErrorContains(t, err, "workers must be at least 1")
+}
+
+// --color > PLUR_COLOR > NO_COLOR > config.
+func TestParseColorPrecedence(t *testing.T) {
+	home := isolate(t)
+	writeFile(t, ".plur.toml", "color = true")
+	assert.Equal(t, "true", mustParse(t, home, "").Options.Color)
+
+	t.Setenv("NO_COLOR", "")
+	assert.Equal(t, "auto", mustParse(t, home, "").Options.Color, "NO_COLOR counts even when it is empty")
+
+	t.Setenv("PLUR_COLOR", "always")
+	assert.Equal(t, "always", mustParse(t, home, "").Options.Color)
+	assert.Equal(t, "never", mustParse(t, home, "--color=never").Options.Color)
+}
+
+func TestParseConfigFilePrecedence(t *testing.T) {
+	home := isolate(t)
+	writeFile(t, filepath.Join(home, ".plur.toml"), `
+workers = 2
+formatter = "summary"
+
+[job.lint]
+cmd = ["lint"]
+`)
+	inv := mustParse(t, home, "")
+	assert.Equal(t, 2, inv.Options.Workers)
+	assert.Contains(t, inv.Jobs, "lint")
+
+	writeFile(t, ".plur.toml", `
+workers = 3
+
+[job.rspec]
+cmd = ["bin/rspec"]
+
+[[watch]]
+source = "lib/**"
+jobs = ["rspec"]
+`)
+	inv = mustParse(t, home, "")
+	assert.Equal(t, 3, inv.Options.Workers)
+	assert.Equal(t, "summary", inv.Options.Formatter)
+	assert.Contains(t, inv.Jobs, "rspec")
+	assert.NotContains(t, inv.Jobs, "lint", "a later [job] table replaces the whole table")
+
+	writeFile(t, "extra.toml", "workers = 6")
+	t.Setenv("PLUR_CONFIG_FILE", "extra.toml")
+	inv = mustParse(t, home, "")
+	assert.Equal(t, 6, inv.Options.Workers)
+	require.Len(t, inv.Jobs, 1)
+	assert.Equal(t, []string{"bin/rspec"}, inv.Jobs["rspec"].Cmd)
+	require.Len(t, inv.WatchMappings, 1)
+	assert.Equal(t, "lib/**", inv.WatchMappings[0].Source)
+
+	require.Len(t, inv.ConfigFiles, 3)
+	for i, name := range []string{".plur.toml", ".plur.toml", "extra.toml"} {
+		assert.True(t, filepath.IsAbs(inv.ConfigFiles[i].Path))
+		assert.Equal(t, name, filepath.Base(inv.ConfigFiles[i].Path))
+	}
+}
+
+func TestParseConfigSetsTheSameFlagsForDefaultAndNamedCommands(t *testing.T) {
+	home := isolate(t)
+	writeFile(t, ".plur.toml", `
+use = "minitest"
+dry-run = true
+dry = "a prefix of another key"
+first-is-1 = false
+verbose = true
+debug = true
+rspec-split = true
+rspec-trace = true
+auto = true
+tag = ["a,b", "c"]
+exclude-pattern = "x,y"
+watch-ignore = ["log/**", "tmp/{a,b}/**"]
+timeout = 5
+debounce = 250
+`)
+	spec := mustParse(t, home, "spec").Options
+	assert.Equal(t, Options{
+		Color: "auto", Formatter: "auto", Workers: runner.DefaultWorkerCount,
+		Use: "minitest", DryRun: true, Verbose: true, Debug: true,
+		RspecSplit: true, RspecTrace: true, Auto: true,
+		Tags: []string{"a,b", "c"}, ExcludePatterns: []string{"x", "y"},
+	}, spec)
+	assert.Equal(t, spec, mustParse(t, home, "").Options)
+
+	watchRun := mustParse(t, home, "watch run").Options
+	assert.Equal(t, []string{"log/**", "tmp/{a,b}/**"}, watchRun.Ignore)
+	assert.Equal(t, 5, watchRun.Timeout)
+	assert.Equal(t, 250, watchRun.Debounce)
+	assert.Equal(t, watchRun, mustParse(t, home, "watch").Options)
+	assert.Equal(t, []string{"x"}, mustParse(t, home, "watch --ignore x").Options.Ignore)
+}
+
+func TestParseReportsUnknownConfigKeys(t *testing.T) {
+	home := isolate(t)
+	//nolint:misspell // the typos are the subject of the test
+	writeFile(t, ".plur.toml", `
+workers = 2
+wokers = 3
+watch-ignore = ["log/**"]
+version = true
+change-dir = "elsewhere"
+check = true
+ignore = ["x"]
+spec-rspec-split = true
+watch-run-timeout = 5
+
+[dry]
+run = true
+
+[job.rspec]
+cmd = ["bin/rspec"]
+cmdd = ["typo"]
+
+[[watch]]
+source = "spec/**"
+soruce = "spec/**"
+jobs = ["rspec"]
+`)
+	inv := mustParse(t, home, "")
+	assert.Equal(t, Spec, inv.Command)
+	assert.False(t, inv.Options.DryRun)
+	require.Len(t, inv.ConfigFiles, 1)
+	assert.ElementsMatch(t, []string{
+		"wokers", "version", "change-dir", "check", "ignore", "spec-rspec-split", "watch-run-timeout",
+		"dry", "dry.run", "job.rspec.cmdd", "watch.soruce"}, inv.ConfigFiles[0].UnknownKeys)
+}
+
+func TestParseConfigErrors(t *testing.T) {
+	for _, tt := range []struct{ name, config, message string }{
+		{"syntax", "[broken", "toml: line 1"},
+		{"duplicate key", "workers = 1\nworkers = 2", "Key 'workers' has already been defined"},
+		{"number", `workers = "x"`, `--workers: .plur.toml: workers: invalid value`},
+		{"choice", "color = 42", `--color: .plur.toml: color: invalid value: "42"`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := isolate(t)
+			writeFile(t, ".plur.toml", tt.config)
+			_, err := parse(nil, io.Discard, home)
+			var configErr *ConfigError
+			require.ErrorAs(t, err, &configErr)
+			assert.Contains(t, err.Error(), tt.message)
+			assert.Contains(t, err.Error(), ".plur.toml")
+		})
+	}
+}

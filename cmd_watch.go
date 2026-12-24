@@ -16,7 +16,6 @@ import (
 	"github.com/rsanheim/plur/internal/devprofile"
 
 	"github.com/rsanheim/plur/internal/buildinfo"
-	"github.com/rsanheim/plur/internal/config"
 	"github.com/rsanheim/plur/internal/logger"
 	"github.com/rsanheim/plur/internal/runtime"
 	"github.com/rsanheim/plur/internal/term"
@@ -27,7 +26,7 @@ import (
 // symlink-resolved cwd, global ignore patterns, and the planner that maps
 // changed files to job runs. Job selection is deliberately separate so
 // watch find can report missing mappings even when no job is selectable.
-func buildWatchPlanner(globals *PlurCLI, watchCmd *WatchCmd) (watch.Planner, error) {
+func buildWatchPlanner(a *app) (watch.Planner, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return watch.Planner{}, fmt.Errorf("failed to get current directory: %w", err)
@@ -36,7 +35,7 @@ func buildWatchPlanner(globals *PlurCLI, watchCmd *WatchCmd) (watch.Planner, err
 		cwd = resolved
 	}
 
-	ignorePatterns := watchCmd.Ignore
+	ignorePatterns := a.Options.Ignore
 	if len(ignorePatterns) == 0 {
 		ignorePatterns = watch.DefaultIgnorePatterns
 	}
@@ -47,8 +46,8 @@ func buildWatchPlanner(globals *PlurCLI, watchCmd *WatchCmd) (watch.Planner, err
 	}
 
 	return watch.Planner{
-		Jobs:           globals.runtimeConfig.Jobs,
-		Watches:        globals.runtimeConfig.Watches,
+		Jobs:           a.runtimeConfig.Jobs,
+		Watches:        a.runtimeConfig.Watches,
 		IgnorePatterns: ignorePatterns,
 		CWD:            cwd,
 	}, nil
@@ -105,15 +104,16 @@ func printWatchInfo(watchDirs []string) {
 	fmt.Println()
 }
 
-func runWatchWithConfig(globalConfig *config.GlobalConfig, runCmd *WatchRunCmd, watchCmd *WatchCmd, cli *PlurCLI) error {
+func runWatch(a *app) error {
+	globalConfig, opts := a.globalConfig, a.Options
 	logger.Logger.Info("plur watch starting!", "version", buildinfo.GetVersionInfo())
 
-	planner, err := buildWatchPlanner(cli, watchCmd)
+	planner, err := buildWatchPlanner(a)
 	if err != nil {
 		return err
 	}
 
-	selected, err := runtime.SelectJobFromRuntimeConfig(cli.runtimeConfig, nil)
+	selected, err := runtime.SelectJobFromRuntimeConfig(a.runtimeConfig, nil)
 	if err != nil {
 		return fmt.Errorf("failed to select watch job: %w", err)
 	}
@@ -125,8 +125,8 @@ func runWatchWithConfig(globalConfig *config.GlobalConfig, runCmd *WatchRunCmd, 
 		logger.Logger.Info("No watch mappings configured, file changes will not trigger tests")
 	}
 
-	debounceDelay := time.Duration(runCmd.Debounce) * time.Millisecond
-	logger.Logger.Debug("Debounce delay", "ms", runCmd.Debounce)
+	debounceDelay := time.Duration(opts.Debounce) * time.Millisecond
+	logger.Logger.Debug("Debounce delay", "ms", opts.Debounce)
 
 	var watchDirs []string
 	for _, mapping := range planner.Watches {
@@ -159,10 +159,10 @@ func runWatchWithConfig(globalConfig *config.GlobalConfig, runCmd *WatchRunCmd, 
 		"watch", fmt.Sprintf("%+v", planner.Watches),
 		"debug", globalConfig.Debug,
 		"verbose", globalConfig.Verbose,
-		"debounce", runCmd.Debounce,
-		"timeout", runCmd.Timeout)
-	if runCmd.Timeout > 0 {
-		logger.Logger.Debug("plur in timeout mode - with auto exit after " + strconv.Itoa(runCmd.Timeout) + " seconds")
+		"debounce", opts.Debounce,
+		"timeout", opts.Timeout)
+	if opts.Timeout > 0 {
+		logger.Logger.Debug("plur in timeout mode - with auto exit after " + strconv.Itoa(opts.Timeout) + " seconds")
 	}
 
 	watcherPath, err := watch.GetWatcherBinaryPath(globalConfig.ConfigPaths.BinDir)
@@ -181,7 +181,7 @@ func runWatchWithConfig(globalConfig *config.GlobalConfig, runCmd *WatchRunCmd, 
 		Planner:       planner,
 		RunAllJob:     watch.JobRun{Job: selected.Job},
 		DebounceDelay: debounceDelay,
-		Timeout:       time.Duration(runCmd.Timeout) * time.Second,
+		Timeout:       time.Duration(opts.Timeout) * time.Second,
 		Watcher:       manager,
 		Signals:       sigChan,
 		Stdin:         os.Stdin,

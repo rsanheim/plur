@@ -19,7 +19,7 @@ Plur automatically loads configuration from TOML files using the following order
 
 1. `~/.plur.toml` in your home directory (user-specific)
 2. `.plur.toml` in the current directory (project-specific)
-3. `PLUR_CONFIG_FILE` (if set)
+3. `PLUR_CONFIG_FILE` (if set), a path that ends in `.toml`
 
 ### Basic Example
 
@@ -46,6 +46,9 @@ cmd = ["bundle", "exec", "ruby", "-Itest"]
 * `formatter` - How to render the run: `"auto"` (default — progress markers on a terminal, summary output when piped), `"progress"`, or `"summary"`. See [Output Formats](usage.md#output-formats)
 * `verbose` - Enable verbose output (default: false)
 * `use` - Default job to use (default: auto-detect based on project structure)
+
+Other run flags use their long name as a top-level key, such as `rspec-split = true` or `dry-run = true`.
+`--ignore` is `watch-ignore`. Run `plur --debug doctor` to list keys that Plur does not recognize.
 
 ## Job Configuration
 
@@ -183,7 +186,7 @@ cmd = ["bundle", "exec", "rake"]
 framework = "passthrough"
 ```
 
-`plur rails <args>` and `plur rake <args>` run the configured command once per worker. Arguments are appended literally — Plur does not discover files or parse test output for these commands. Put Plur flags like `-n` before `--`; arguments after `--` are passed through to Rails/Rake.
+`plur rails <args>` and `plur rake <args>` run the configured command once per worker. Arguments are appended literally — Plur does not discover files or parse test output for these commands. Put Plur flags like `-n` anywhere before `--`; arguments after `--` are passed through to Rails/Rake.
 
 ### Custom Job Examples
 

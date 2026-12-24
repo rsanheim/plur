@@ -22,6 +22,17 @@ plur --dry-run
 plur -C path/to/project
 ```
 
+Flags can go before, between, or after file arguments. These run the same two files:
+
+```bash
+plur -n 2 spec/user_spec.rb spec/post_spec.rb
+plur spec/user_spec.rb -n 2 spec/post_spec.rb
+```
+
+A short flag takes its value with or without a space: `-n 4`, `-n4`, and `-n=4`
+are the same, as are `-C dir` and `-Cdir`. Everything after `--` goes to the
+test framework unchanged. Only `spec`, `rails`, and `rake` accept `--` arguments.
+
 Plur normalizes paths before finding and running tests. For example,
 `./spec/models/user_spec.rb` becomes `spec/models/user_spec.rb`.
 
@@ -73,6 +84,9 @@ When multiple workers report normal RSpec failures, errors outside examples take
 precedence over assertion failures. Within the same category, Plur uses the first
 unsuccessful worker in assignment order, independent of completion order.
 
+Plur returns **80** for a command-line mistake, such as an unknown flag. It
+returns **1** for a configuration error.
+
 Rails and Rake commands also preserve worker exit codes, using the first nonzero
 code in assignment order. Startup failures and signal termination return `70`
 and take precedence. These commands do not require a completion report.
@@ -90,9 +104,10 @@ and streams Minitest's native output. Exit codes still reflect the suite result.
 
 ### Excluding Tests From Discovery
 
-Use `--exclude-pattern` (repeatable) to drop matching files from the test plan
-before workers run. Patterns use doublestar semantics. Patterns that match no
-selected files are ignored.
+Use `--exclude-pattern` to drop matching files from the test plan before workers
+run. Repeat the flag or separate patterns with commas; `\,` is a literal comma.
+Patterns use doublestar semantics. Patterns that match no selected files are
+ignored.
 
 ```bash
 # Skip a single file
@@ -163,9 +178,12 @@ Use `--dry-run` to print commands without running them:
 [dry-run] Worker 3: PARALLEL_TEST_GROUPS=4 TEST_ENV_NUMBER=4 bin/rails db:test:prepare
 ```
 
-Arguments are passed as-is and are not treated as test file patterns. Put Plur flags like `-n` before `--`. Arguments after `--` are passed through to Rails/Rake.
+Arguments are passed as-is and are not treated as test file patterns. Put Plur flags like `-n` anywhere before `--`. Arguments after `--` are passed through to Rails/Rake.
 
 ## Command Line Options
+
+Run `plur --help` for the global options, or `plur <command> --help` (also
+`plur help <command>`) for the options of one command.
 
 ### Global Options
 
