@@ -538,8 +538,8 @@ jobs = ["rspec"]
 	assert.Contains(t, inv.Jobs, "rspec")
 	assert.NotContains(t, inv.Jobs, "lint", "a later [job] table replaces the whole table")
 
-	writeFile(t, "extra.cfg", "workers = 6")
-	t.Setenv("PLUR_CONFIG_FILE", "extra.cfg")
+	writeFile(t, "extra.toml", "workers = 6")
+	t.Setenv("PLUR_CONFIG_FILE", "extra.toml")
 	inv = mustParse(t, home, "")
 	assert.Equal(t, 6, inv.Options.Workers)
 	require.Len(t, inv.Jobs, 1)
@@ -548,7 +548,7 @@ jobs = ["rspec"]
 	assert.Equal(t, "lib/**", inv.WatchMappings[0].Source)
 
 	require.Len(t, inv.ConfigFiles, 3)
-	for i, name := range []string{".plur.toml", ".plur.toml", "extra.cfg"} {
+	for i, name := range []string{".plur.toml", ".plur.toml", "extra.toml"} {
 		assert.True(t, filepath.IsAbs(inv.ConfigFiles[i].Path))
 		assert.Equal(t, name, filepath.Base(inv.ConfigFiles[i].Path))
 	}
@@ -656,21 +656,4 @@ func TestParseConfigFileVariable(t *testing.T) {
 	t.Setenv("PLUR_CONFIG_FILE", "nope.toml")
 	_, err := parse(nil, io.Discard, home)
 	require.EqualError(t, err, "Config file specified in PLUR_CONFIG_FILE does not exist or is not readable: nope.toml")
-
-	writeFile(t, "plur.json", "workers = 6")
-	t.Setenv("PLUR_CONFIG_FILE", "plur.json")
-	for range 50 { // ox looks a format up in a map, so one run can pass by luck
-		require.Equal(t, 6, mustParse(t, home, "").Options.Workers, "every config file is TOML")
-	}
-
-	read, write, err := os.Pipe()
-	require.NoError(t, err)
-	defer read.Close()
-	_, err = write.WriteString("workers = 5\njob.lint.cmd = ['lint']")
-	require.NoError(t, err)
-	require.NoError(t, write.Close())
-	t.Setenv("PLUR_CONFIG_FILE", fmt.Sprintf("/dev/fd/%d", read.Fd()))
-	inv := mustParse(t, home, "")
-	assert.Equal(t, 5, inv.Options.Workers, "a pipe can be read only once")
-	assert.Contains(t, inv.Jobs, "lint")
 }

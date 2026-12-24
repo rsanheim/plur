@@ -8,13 +8,20 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/rsanheim/plur/internal/framework"
 	"github.com/rsanheim/plur/internal/watch"
 	"github.com/xo/ox"
 )
+
+func init() {
+	ox.RegisterConfigFormat(ox.TOMLT, func(data []byte) (ox.Config, error) {
+		var values map[string]any
+		err := toml.Unmarshal(data, &values)
+		return ox.MapConfig(values), err
+	}, "toml")
+}
 
 // ConfigFile is a config file that plur read.
 type ConfigFile struct {
@@ -32,20 +39,15 @@ func (inv *Invocation) loadConfig(root *ox.Command, home string) error {
 		return err
 	}
 	flagKeys := configKeys(root)
-	contents, exts := memoryFS{}, []string{"toml"}
 	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return &ConfigError{err}
-		}
 		var tables struct {
 			Job   map[string]framework.Job `toml:"job"`
 			Watch []watch.WatchMapping     `toml:"watch"`
 		}
-		md, err := toml.Decode(string(data), &tables)
+		md, err := toml.DecodeFile(path, &tables)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return &ConfigError{fmt.Errorf("%s: %w", path, err)}
 		}
@@ -70,34 +72,8 @@ func (inv *Invocation) loadConfig(root *ox.Command, home string) error {
 			}
 		}
 		inv.ConfigFiles = append(inv.ConfigFiles, file)
-		root.ConfigFiles = append(root.ConfigFiles, path)
-		contents[memoryName(path)] = data
-		exts = append(exts, strings.TrimPrefix(filepath.Ext(path), "."))
 	}
-	root.ConfigFS = contents
-	registerTOML(exts)
-	return nil
-}
-
-// memoryFS holds the files that plur has read, so that ox does not read them
-// again. A pipe, as in PLUR_CONFIG_FILE=<(command), can be read only once.
-type memoryFS map[string][]byte
-
-// memoryName returns the name that ox looks path up by. See ox.ConfigFS.
-func memoryName(path string) string {
-	return strings.TrimLeft(filepath.ToSlash(filepath.Clean(path)), "/")
-}
-
-func (m memoryFS) ReadFile(name string) ([]byte, error) {
-	if data, ok := m[name]; ok {
-		return data, nil
-	}
-	return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
-}
-
-// Open is here for the fs.FS interface; ox calls ReadFile.
-func (m memoryFS) Open(name string) (fs.File, error) {
-	return nil, &fs.PathError{Op: "open", Path: name, Err: errors.ErrUnsupported}
+	return ox.Apply(root, ox.ConfigFiles(paths...))
 }
 
 // configPaths lists the places for a config file, relative to the directory
@@ -116,18 +92,6 @@ func configPaths(home string) ([]string, error) {
 		paths = append(paths, path)
 	}
 	return paths, nil
-}
-
-// registerTOML makes ox read the extensions as TOML, with the decoder that plur
-// already uses. ox picks the format of a file by its extension, and plur reads
-// PLUR_CONFIG_FILE as TOML whatever its name. So this replaces the JSON format
-// of ox, the only other one, and .json has one decoder.
-func registerTOML(exts []string) {
-	ox.RegisterConfigFormat(ox.JSONT, func(data []byte) (ox.Config, error) {
-		var values map[string]any
-		_, err := toml.Decode(string(data), &values)
-		return ox.MapConfig(values), err
-	}, exts...)
 }
 
 // configKeys lists the keys that set a flag.
