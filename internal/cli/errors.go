@@ -3,113 +3,32 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/xo/ox"
 )
 
 // UsageError is a mistake on the command line.
-type UsageError struct {
-	Message string
-	Help    string // the command that shows the relevant help
-}
+type UsageError struct{ Err error }
 
-func (e *UsageError) Error() string { return e.Message }
+func (e *UsageError) Error() string { return e.Err.Error() }
+func (e *UsageError) Unwrap() error { return e.Err }
 
 // ConfigError is a config file or an environment variable that plur cannot use.
-type ConfigError struct{ err error }
+type ConfigError struct{ Err error }
 
-func (e *ConfigError) Error() string { return e.err.Error() }
-func (e *ConfigError) Unwrap() error { return e.err }
+func (e *ConfigError) Error() string { return e.Err.Error() }
+func (e *ConfigError) Unwrap() error { return e.Err }
 
-func usageErrorf(cmd *ox.Command, format string, args ...any) *UsageError {
-	return &UsageError{
-		Message: fmt.Sprintf(format, args...),
-		Help:    strings.Join(cmd.Tree(), " ") + " --help",
-	}
-}
-
-// flagError words an error of ox.Parse. cmd is the command that was being
-// parsed, and nextFlag is the flag that stands where a missing value should be.
-// The kind, the flag and the value come from the fields of ox.FlagError.
-func flagError(cmd *ox.Command, err error, nextFlag string) error {
+// flagError replaces the message of ox where plur has a better hint.
+func flagError(err error) error {
 	fe, ok := errors.AsType[*ox.FlagError](err)
-	if !ok {
-		return usageErrorf(cmd, "%v", err)
-	}
-	if fe.Flag == nil {
-		return unknownFlagError(cmd, fe.Arg)
-	}
-	if fe.Flag.Local {
-		cmd = defaultCommand(cmd) // the help that lists the flag
-	}
-
-	name := "--" + fe.Flag.Name
-	noValue := fe.Kind == ox.ErrMissingArgument
-	numErr, isNumErr := errors.AsType[*strconv.NumError](err)
-	switch {
-	case errors.Is(err, errTooFewWorkers):
-		return usageErrorf(cmd, "%s: %v", name, errTooFewWorkers)
+	switch noValue := ok && fe.Kind == ox.ErrMissingArgument; {
+	case ok && fe.Arg == "--no-color":
+		err = errors.New("--no-color is no longer supported; use --color=never")
+	case noValue && fe.Flag.Name == "color":
+		err = errors.New("--color needs a value; use --color=auto, --color=always, or --color=never")
 	case noValue && fe.Flag.Name == "change-dir":
 		return fmt.Errorf("%s flag requires a directory argument", fe.Arg)
-	case noValue && fe.Flag.Name == "color":
-		return usageErrorf(cmd, "--color needs a value; use --color=auto, --color=always, or --color=never")
-	case noValue && nextFlag != "":
-		return usageErrorf(cmd, "%s needs a value, but got %q", name, nextFlag)
-	case noValue:
-		return usageErrorf(cmd, "%s needs a value", name)
-	case len(fe.Flag.Allowed) > 0:
-		// Allowed has the undocumented --color=true as well. Spec, the text for
-		// help, has the documented values.
-		choices := strings.ReplaceAll(fe.Flag.Spec, "|", ", ")
-		return usageErrorf(cmd, "%s must be one of %s, but got %q", name, choices, fe.Value)
-	case isNumErr:
-		return usageErrorf(cmd, "%s: %s", name, conversionMessage(numErr))
 	}
-	return usageErrorf(cmd, "%s: %v", name, fe.Err)
-}
-
-// fillError words an error of ox's Context.Fill, which names the flag and the
-// variable or file. It replaces the strconv text that a bad number ends with.
-func fillError(err error) error {
-	if numErr, ok := errors.AsType[*strconv.NumError](err); ok {
-		where := strings.TrimSuffix(err.Error(), numErr.Error())
-		return &ConfigError{errors.New(where + conversionMessage(numErr))}
-	}
-	return &ConfigError{err}
-}
-
-func conversionMessage(err *strconv.NumError) string {
-	if err.Func == "ParseBool" {
-		return fmt.Sprintf("%q is not true or false", err.Num)
-	}
-	return fmt.Sprintf("%q is not a whole number", err.Num)
-}
-
-func unknownFlagError(cmd *ox.Command, arg string) error {
-	if arg == "--no-color" {
-		return usageErrorf(cmd, "--no-color is no longer supported; use --color=never")
-	}
-	return usageErrorf(cmd, "unknown flag %s", arg)
-}
-
-func unknownCommandError(parent *ox.Command, name string) error {
-	path := strings.Join(parent.Tree(), " ")
-	if suggestion, ok := errors.AsType[*ox.SuggestionError](parent.Suggest(name)); ok {
-		return usageErrorf(parent, "unknown command %q for %q, did you mean %q?", name, path, suggestion.Command.Name)
-	}
-	return usageErrorf(parent, "unknown command %q for %q", name, path)
-}
-
-// operandError words an error of ox's Command.Validate.
-func operandError(cmd *ox.Command, operands []string, err error) error {
-	n := len(cmd.Positional)
-	switch {
-	case errors.Is(err, ox.ErrMissingArgument):
-		return usageErrorf(cmd, "expected <%s>", cmd.Positional[len(operands)].Flag.Name)
-	case errors.Is(err, ox.ErrInvalidArgCount) && len(operands) > n:
-		return usageErrorf(cmd, "unexpected argument %q", operands[n])
-	}
-	return usageErrorf(cmd, "%v", err)
+	return &UsageError{err}
 }

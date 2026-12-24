@@ -9,13 +9,13 @@
   * *Breaking:* Config files take each flag under one top-level key. Command-prefixed and nested keys, such as `spec-rspec-split`, `[watch.run] debounce`, and `[dry] run`, no longer work.
   * *Breaking:* These config keys no longer work: `ignore` (use `watch-ignore`), `version`, `check`, `template`, `force`, and `global`.
   * *Breaking:* `PLUR_CONFIG_FILE` needs a `.toml` file name. Other names, and pipes such as `/dev/fd/3`, are errors. A variable in the path, such as `$HOME`, is expanded.
-  * *Breaking:* An invalid value in an environment variable or config file, such as `PLUR_WORKERS=0`, `PLUR_COLOR=purple`, or `workers = 0`, always exits 1. Some of these exited 80.
+  * *Breaking:* An invalid value in an environment variable or config file, such as `PLUR_WORKERS=abc`, `PLUR_COLOR=purple`, or `color = "purple"`, always exits 1. Some of these exited 80.
   * *Breaking:* Commands that take no `--` arguments reject them with exit status 80. `rails:init` accepted them, and other commands exited 1.
   * *Breaking:* In `--tag`, `--exclude-pattern`, and `--ignore` values, a backslash escapes the next character. Write `\\[` for the glob `\[`. An empty `--ignore` turns off the default ignore patterns.
   * *Breaking:* Plur ignores a flag of `spec` or `watch run` before another command, as in `plur --tag slow doctor`. It was an error.
   * `-Cdir` changes directory. Before, Plur accepted it and ran in the current directory.
   * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
-  * Usage errors name the flag and the help page to read,, and suggest commands.
+  * Usage errors name the flag or the command, and suggest a command for a typo: `plur watch fnd`.
   * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`.
   * `--help`, `--version`, and `plur version` work with a broken config file.
 

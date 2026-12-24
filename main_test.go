@@ -65,7 +65,7 @@ func TestStartRejectsDuplicateWatchNames(t *testing.T) {
 func TestExitCode(t *testing.T) {
 	assert.Equal(t, 0, exitCode(nil))
 	assert.Equal(t, 0, exitCode(cli.ErrHelp))
-	assert.Equal(t, 80, exitCode(&cli.UsageError{Message: "unknown flag --bogus"}))
+	assert.Equal(t, 80, exitCode(&cli.UsageError{Err: errors.New("unknown flag")}))
 	assert.Equal(t, 1, exitCode(errors.New("no test files found")))
 	assert.Equal(t, 70, exitCode(fmt.Errorf("spec: %w", runner.ExitCode{Code: 70})))
 }

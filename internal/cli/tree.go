@@ -10,8 +10,6 @@ import (
 	"github.com/xo/ox"
 )
 
-var errTooFewWorkers = errors.New("workers must be at least 1")
-
 // commandTree builds the command line that Options declares, and adds what a
 // struct cannot express.
 func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
@@ -38,13 +36,6 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 		// reads a second one, but a config file would win over it.
 		apply(flag("workers"), ox.EnvVar("PARALLEL_TEST_PROCESSORS"))
 	}
-	// ox gap: ox.Valid takes a list of values, and no option takes a rule
-	flag("workers").Valid = append(flag("workers").Valid, func(v any) error {
-		if n, ok := v.(int); ok && n < 1 {
-			return errTooFewWorkers
-		}
-		return nil
-	})
 
 	// ox gap: ox has no default subcommand. So `plur` takes the flags of
 	// `plur spec`, and `plur watch` those of `plur watch run`.
@@ -65,7 +56,7 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 		ox.ApplyPost(watch, ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]")))
 
 	for _, cmd := range allCommands(root) {
-		if len(cmd.Commands) == 0 && len(cmd.Positional) == 0 && cmd.Special == "" {
+		if cmd != root && len(cmd.Positional) == 0 && cmd.Special == "" {
 			apply(cmd, ox.ValidArgs(0, 0))
 		}
 		if help, ok := cmd.Help.(*ox.CommandHelp); ok {

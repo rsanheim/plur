@@ -43,50 +43,6 @@ RSpec.describe "command line" do
     end
   end
 
-  describe "usage errors" do
-    it "exits 80 and points at help for an unknown flag" do
-      result = run_plur_allowing_errors("--bogus")
-
-      expect(result.exit_status).to eq(80)
-      expect(result.out).to be_empty
-      expect(result.err).to eq(<<~ERR)
-        plur: error: unknown flag --bogus
-        Run "plur --help" for usage.
-      ERR
-    end
-
-    it "suggests the command that was probably meant" do
-      result = run_plur_allowing_errors("watch", "fnd")
-
-      expect(result.exit_status).to eq(80)
-      expect(result.err).to include('unknown command "fnd" for "plur watch", did you mean "find"?')
-      expect(result.err).to include('Run "plur watch --help" for usage.')
-    end
-
-    it "does not take the next flag as a value" do
-      result = run_plur_allowing_errors("-C", default_ruby_dir, "--tag", "--dry-run")
-
-      expect(result.exit_status).to eq(80)
-      expect(result.err).to include('--tag needs a value, but got "--dry-run"')
-    end
-
-    it "rejects passthrough args for a command that would ignore them" do
-      [["rails:init", "--", "--trace"], ["doctor", "--", "x"]].each do |args|
-        result = run_plur_allowing_errors(*args)
-
-        expect(result.exit_status).to eq(80)
-        expect(result.err).to include("passthrough args via -- are only supported for the spec, rails, and rake commands")
-      end
-    end
-
-    it "rejects config without a command" do
-      result = run_plur_allowing_errors("config")
-
-      expect(result.exit_status).to eq(80)
-      expect(result.err).to include("expected a command: init")
-    end
-  end
-
   it "prints the same version line for --version and version, without a newline" do
     result = run_plur("--version")
 

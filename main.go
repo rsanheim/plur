@@ -64,7 +64,7 @@ func exitCode(err error) int {
 		return exit.Code // the run already reported its failures
 	}
 	if usage, ok := errors.AsType[*cli.UsageError](err); ok {
-		fmt.Fprintf(os.Stderr, "plur: error: %v\nRun %q for usage.\n", usage, usage.Help)
+		fmt.Fprintf(os.Stderr, "plur: error: %v\nRun \"plur --help\" for usage.\n", usage)
 		return exitUsage
 	}
 	if _, ok := errors.AsType[*cli.ConfigError](err); ok {

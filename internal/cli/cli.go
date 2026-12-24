@@ -10,7 +10,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/rsanheim/plur/internal/framework"
@@ -47,7 +46,7 @@ type Invocation struct {
 }
 
 // ErrHelp means that Parse wrote help to stdout and there is nothing to run.
-var ErrHelp = ox.ErrExit
+var ErrHelp error = ox.ErrExit
 
 // Parse resolves argv. It applies -C to the process before it looks for config
 // files. An error is ErrHelp, a *UsageError, a *ConfigError, or a plain error
@@ -66,37 +65,29 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 		return nil, fmt.Errorf("invalid command tree: %w", err)
 	}
 
-	args, nextFlag := cutAtMissingValue(c.Root, args)
-	// Continue is where ox names the command that rejected a flag.
-	var failed error
-	c.Continue = func(cmd *ox.Command, err error) bool {
-		if cmd.OnErr == ox.OnErrContinue {
-			return true
-		}
-		failed = cmp.Or(failed, flagError(cmd, err, nextFlag))
-		return false
-	}
+	args = cutAtMissingValue(c.Root, args)
 
 	c.Exec, c.Args, err = ox.Parse(c, c.Root, args)
-	switch {
-	case errors.Is(err, ErrHelp):
+	if errors.Is(err, ErrHelp) {
 		return nil, ErrHelp
-	case err != nil:
-		return nil, cmp.Or(failed, err)
-	case c.Exec.Special == "help":
-		return nil, c.Run(context.Background())
+	}
+	if err != nil {
+		return nil, flagError(err)
+	}
+	if s, ok := errors.AsType[*ox.SuggestionError](c.Exec.Suggest(c.Args...)); ok {
+		return nil, &UsageError{fmt.Errorf("%w, did you mean %q?", s, s.Command.Name)}
+	}
+	c.Exec = defaultCommand(c.Exec)
+	if err := c.Validate(); err != nil {
+		return nil, &UsageError{err}
+	}
+	if c.Exec.Special == "help" || len(c.Exec.Commands) > 0 { // `plur help`, `plur config`
+		return nil, cmp.Or(c.Run(context.Background()), ErrHelp)
 	}
 
-	if err := checkSubcommand(c.Exec, c.Args); err != nil {
-		return nil, err
-	}
-	cmd := defaultCommand(c.Exec)
-	c.Exec, inv.Command = cmd, commandName(cmd)
+	inv.Command = Command(strings.Join(c.Exec.Path(), " "))
 	if len(passthrough) > 0 && !slices.Contains([]Command{Spec, Rails, Rake}, inv.Command) {
-		return nil, usageErrorf(cmd, "passthrough args via -- are only supported for the spec, rails, and rake commands")
-	}
-	if err := c.Validate(); err != nil {
-		return nil, operandError(cmd, c.Args, err)
+		return nil, &UsageError{errors.New("passthrough args via -- are only supported for the spec, rails, and rake commands")}
 	}
 	if inv.Options.Version || inv.Command == Version {
 		inv.Command = Version
@@ -112,8 +103,11 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 		return nil, err
 	}
 	// Env, config files and defaults, for the flags that were not typed.
-	if err := c.Fill(cmd); err != nil {
-		return nil, fillError(err)
+	if err := c.Fill(c.Exec); err != nil {
+		return nil, &ConfigError{err}
+	}
+	if n := inv.Options.Workers; n < 1 {
+		return nil, &UsageError{fmt.Errorf("workers must be at least 1, not %d", n)}
 	}
 	return inv, nil
 }
@@ -127,58 +121,6 @@ func splitPassthrough(args []string) (before, after []string) {
 	return args, nil
 }
 
-// cutAtMissingValue cuts args where the value of a flag should be but the next
-// word is a flag, as in `--tag --dry-run`, so that ox reports a missing value.
-// It also returns that word.
-// ox gap: ox takes any next word as the value.
-func cutAtMissingValue(root *ox.Command, args []string) (before []string, nextFlag string) {
-	for i, word := range args {
-		if i == 0 || !looksLikeFlag(word) {
-			continue
-		}
-		g := takesNextWord(root, args[i-1])
-		if g == nil {
-			continue
-		}
-		if _, err := strconv.Atoi(word); err == nil && g.Type == ox.IntT {
-			continue // a negative number
-		}
-		return args[:i], word
-	}
-	return args, ""
-}
-
-// takesNextWord returns the flag in word that takes the next word as its value:
-// `--tag`, `-n` or `-vn`, but not `--tag=x`, `-n4` or `-v`. A name takes a
-// value in every command or in none, so the command does not matter.
-func takesNextWord(root *ox.Command, word string) *ox.Flag {
-	if !looksLikeFlag(word) {
-		return nil
-	}
-	flags := allFlags(root)
-	if name, long := strings.CutPrefix(word, "--"); long {
-		i := slices.IndexFunc(flags, func(g *ox.Flag) bool { return g.Name == name && !g.NoArg })
-		if i < 0 {
-			return nil
-		}
-		return flags[i]
-	}
-	for rest := word[1:]; rest != ""; rest = rest[1:] {
-		i := slices.IndexFunc(flags, func(g *ox.Flag) bool { return g.Short == rest[:1] })
-		switch {
-		case i < 0:
-			return nil
-		case !flags[i].NoArg && len(rest) == 1:
-			return flags[i]
-		case !flags[i].NoArg:
-			return nil
-		}
-	}
-	return nil
-}
-
-func looksLikeFlag(s string) bool { return len(s) > 1 && s[0] == '-' }
-
 // defaultCommand returns the command that cmd stands for: `plur` is
 // `plur spec`, and `plur watch` is `plur watch run`.
 // ox gap: ox has no default subcommand.
@@ -190,27 +132,4 @@ func defaultCommand(cmd *ox.Command) *ox.Command {
 		return cmd.Command("run")
 	}
 	return cmd
-}
-
-func commandName(cmd *ox.Command) Command {
-	return Command(strings.Join(cmd.Path(), " "))
-}
-
-// checkSubcommand rejects a command group without one of its commands, such as
-// `plur watch bogus` or a bare `plur config`.
-func checkSubcommand(cmd *ox.Command, operands []string) error {
-	if cmd.Parent == nil || len(cmd.Commands) == 0 {
-		return nil
-	}
-	if len(operands) > 0 {
-		return unknownCommandError(cmd, operands[0])
-	}
-	if defaultCommand(cmd) == cmd {
-		var names []string
-		for _, sub := range cmd.Commands {
-			names = append(names, sub.Name)
-		}
-		return usageErrorf(cmd, "expected a command: %s", strings.Join(names, ", "))
-	}
-	return nil
 }
