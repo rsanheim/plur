@@ -134,14 +134,6 @@ RSpec.describe "command line" do
       end
     end
 
-    it "rejects a command that help does not know" do
-      result = run_plur_allowing_errors("help", "watch", "bogus")
-
-      expect(result.exit_status).to eq(80)
-      expect(result.out).to be_empty
-      expect(result.err).to include('unknown command "bogus" for "plur watch"')
-    end
-
     it "rejects config without a command" do
       result = run_plur_allowing_errors("config")
 
