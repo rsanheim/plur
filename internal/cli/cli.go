@@ -74,7 +74,8 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	if err != nil {
 		return nil, flagError(err)
 	}
-	if s, ok := errors.AsType[*ox.SuggestionError](c.Exec.Suggest(c.Args...)); ok {
+	// an operand of `plur` is a path, so `plur spec/` is no typo of `plur spec`
+	if s, ok := errors.AsType[*ox.SuggestionError](c.Exec.Suggest(c.Args...)); ok && c.Exec != c.Root {
 		return nil, &UsageError{fmt.Errorf("%w, did you mean %q?", s, s.Command.Name)}
 	}
 	c.Exec = defaultCommand(c.Exec)
