@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -137,7 +138,7 @@ func configKeys(root *ox.Command) []string {
 	var keys []string
 	for _, g := range allFlags(root) {
 		if !g.NoConfig {
-			keys = append(keys, g.Keys[""])
+			keys = append(keys, cmp.Or(g.Keys[""], g.Name))
 		}
 	}
 	return keys

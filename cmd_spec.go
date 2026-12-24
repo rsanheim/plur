@@ -22,7 +22,7 @@ func runSpec(a *app) error {
 	fmt.Fprintf(os.Stderr, "plur version=%s\n", buildinfo.GetVersionInfo())
 	logger.Logger.Debug("running plur", "command", "spec", "args", os.Args[1:])
 
-	patterns := normalizeSpecPatterns(a.Args)
+	patterns := normalizeSpecPatterns(opts.Patterns)
 
 	selected, err := runtime.SelectJobFromRuntimeConfig(a.runtimeConfig, patterns)
 	if err != nil {

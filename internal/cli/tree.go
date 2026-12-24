@@ -2,207 +2,77 @@ package cli
 
 import (
 	"errors"
+	"io"
 	"os"
-	"slices"
 
-	"github.com/rsanheim/plur/internal/runner"
 	"github.com/xo/ox"
 )
 
-const summary = "A fast, parallel test runner and watcher for Ruby/RSpec"
-
-// Sections of the command list in help.
-const (
-	daily = iota
-	advanced
-)
-
-// commandTree is plur's whole command line. The flags write to o.
-func commandTree(o *Options) []ox.Option {
-	b := flagBuilder{o}
-
-	patterns := ox.Arg("patterns", "Spec files or patterns to run (default: spec/**/*_spec.rb)", ox.SliceT, ox.Optional())
-	noArgs := ox.ValidArgs(0, 0)
-
-	return []ox.Option{
-		ox.Usage("plur", summary),
-		ox.Banner(summary),
-		ox.Spec("[patterns...] [flags]\n  plur <command> [flags]"),
-		ox.Example(rootExamples),
-		ox.Footer(rootFooter),
-		b.global().With(hidden(asDefault(b.spec()))...),
-		patterns,
-
-		command("spec", "Run tests", daily,
-			ox.Spec("[patterns...] [flags]"), b.spec(), patterns),
-
-		command("config", "Configuration commands", advanced,
-			ox.Spec("<command> [flags]"),
-			ox.Footer(`Run "plur config <command> --help" for more information on a command.`),
-			command("init", "Generate a starter configuration file", advanced, b.configInit(), noArgs)),
-
-		command("doctor", "Diagnose Plur installation and environment", advanced, noArgs),
-		command("rails", "Run a Rails command once per worker", advanced,
-			ox.Banner(railsBanner), ox.Example(railsExamples), ox.Spec("[args...] [flags]"),
-			ox.Arg("args", "Rails command arguments to run once per worker", ox.SliceT, ox.Optional())),
-		command("rake", "Run a Rake task once per worker", advanced,
-			ox.Banner(rakeBanner), ox.Example(rakeExamples), ox.Spec("[args...] [flags]"),
-			ox.Arg("args", "Rake task arguments to run once per worker", ox.SliceT, ox.Optional())),
-		command("rails:init", "Configure a Rails project for parallel testing", advanced, noArgs),
-		command("self-update", "Update a standalone Plur installation", advanced, b.selfUpdate(), noArgs),
-		command("version", "Show version information", advanced, noArgs),
-
-		command("watch", "Watch for file changes and run tests automatically", daily,
-			ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]"),
-			ox.Example(watchExamples),
-			ox.Footer(`Run "plur watch <command> --help" for more information on a command.`),
-			ox.Flags().With(asDefault(b.watchRun())...).With(b.watch().Flags...),
-			command("run", "Run watch mode", daily, b.watchRun(), noArgs),
-			command("find", "Show what would be executed for a given file change", daily,
-				ox.Spec("<file-path> [flags]"),
-				ox.Arg("file-path", "File path to check for watch mappings")),
-			command("install", "Install the watcher binary", advanced, noArgs)),
-
-		ox.Extend("help", finishHelp),
-	}
-}
-
-// command declares a subcommand. An option in opts replaces a default here.
-func command(name, usage string, section int, opts ...ox.Option) ox.Option {
-	return ox.Sub(append([]ox.Option{
-		ox.Usage(name, usage), ox.Section(section), ox.Banner(usage), ox.Spec("[flags]"),
-	}, opts...)...)
-}
-
-// flagBuilder makes the flag sets. Every call returns new flags, because ox
-// needs a separate definition for each command that takes a flag.
-type flagBuilder struct{ o *Options }
-
-func (b flagBuilder) global() *ox.FlagSet {
-	o := b.o
-	color := []ox.Option{ox.Spec("auto|always|never"), ox.Default("auto"), ox.EnvVar("PLUR_COLOR"),
-		ox.Valid("auto", "always", "never", "true", "false"), ox.Bind(&o.Color)}
-	if _, ok := os.LookupEnv("NO_COLOR"); ok {
-		color = append(color, ox.NoConfig()) // NO_COLOR outranks config files, but not --color or PLUR_COLOR
-	}
-	return b.finish(ox.Flags().
-		Bool("help", "Show help", ox.Short("h"), ox.NoConfig(), ox.Bind(&o.Help)).
-		Slice("change-dir", "Change to directory before running (like git -C)",
-			ox.Short("C"), ox.Spec("DIR"), ox.NoConfig(), ox.Bind(&o.ChangeDir)).
-		String("color", "When to color output; auto detects a terminal ($PLUR_COLOR)", color...).
-		String("formatter", "How to render the run; auto is progress on a terminal, summary otherwise ($PLUR_FORMATTER)",
-			ox.Short("f"), ox.Spec("auto|progress|summary"), ox.Default("auto"), ox.EnvVar("PLUR_FORMATTER"),
-			ox.Valid("auto", "progress", "summary"), ox.Bind(&o.Formatter)).
-		Bool("debug", "Enable debug output (includes verbose) ($PLUR_DEBUG)",
-			ox.Short("d"), ox.EnvVar("PLUR_DEBUG"), ox.Bind(&o.Debug)).
-		Bool("dry-run", "Print what would be executed without running", ox.Bind(&o.DryRun)).
-		Bool("first-is-1", "Start TEST_ENV_NUMBER at 1 instead of empty string (default: true)",
-			ox.Default(true), ox.Negatable(true), ox.Bind(&o.FirstIs1)).
-		String("use", "Job to use (overrides autodetection)", ox.Short("u"), ox.Spec("JOB"), ox.Bind(&o.Use)).
-		Bool("verbose", "Enable verbose output for debugging", ox.Short("v"), ox.Bind(&o.Verbose)).
-		Bool("version", "Show version information", ox.NoConfig(), ox.Bind(&o.Version)).
-		Int("workers", "Number of parallel workers ($PLUR_WORKERS, $PARALLEL_TEST_PROCESSORS)",
-			ox.Short("n"), ox.Spec("N"), ox.Default(runner.DefaultWorkerCount),
-			ox.EnvVar(firstEnv("PLUR_WORKERS", "PARALLEL_TEST_PROCESSORS")), ox.Bind(&o.Workers)).
-		String("dev-profile", "Write CPU, heap, goroutine and goroutine-leak profiles under DIR at exit ($PLUR_DEV_PROFILE)",
-			ox.Hidden(true), ox.Spec("DIR"), ox.EnvVar("PLUR_DEV_PROFILE"), ox.Bind(&o.DevProfile)))
-}
-
-func (b flagBuilder) spec() *ox.FlagSet {
-	o := b.o
-	return b.finish(ox.Flags().
-		With(listFlag("tag", "Filter RSpec by tag (repeatable, comma-separated)", &o.Tags, ox.Spec("TAG"))).
-		With(listFlag("exclude-pattern", "Exclude test files matching glob (repeatable, comma-separated)",
-			&o.ExcludePatterns, ox.Spec("GLOB"))).
-		Bool("auto", "Automatically run bundle install before tests", ox.Bind(&o.Auto)).
-		Bool("rspec-trace", "Prefix stdout/stderr with source file path (RSpec only)", ox.Bind(&o.RspecTrace)).
-		Bool("rspec-split", "EXPERIMENTAL: split long-running RSpec files across workers ($PLUR_RSPEC_SPLIT)",
-			ox.EnvVar("PLUR_RSPEC_SPLIT"), ox.Bind(&o.RspecSplit)))
-}
-
-// watch returns the flags of the whole watch family. It hides the global flags
-// that do nothing there; they still parse. A command hides a flag that it
-// inherits by defining its own hidden one.
-func (b flagBuilder) watch() *ox.FlagSet {
-	flags := b.finish(ox.Flags().
-		With(listFlag("ignore", "Patterns to ignore from watch events, comma-separated (default: .git/**, node_modules/**)",
-			&b.o.Ignore, ox.Spec("GLOB"), ox.Key("", "watch-ignore"))))
-	unused := slices.DeleteFunc(b.global().Flags, func(g *ox.Flag) bool {
-		return !slices.Contains([]string{"dry-run", "first-is-1", "workers"}, g.Name)
-	})
-	return flags.With(hidden(unused)...)
-}
-
-func (b flagBuilder) watchRun() *ox.FlagSet {
-	return b.finish(ox.Flags().
-		Int("timeout", "Exit after specified seconds (default: run until Ctrl-C)", ox.Spec("SECONDS"), ox.Bind(&b.o.Timeout)).
-		Int("debounce", "Debounce delay in milliseconds", ox.Spec("MS"), ox.Default(30), ox.Bind(&b.o.Debounce)))
-}
-
-func (b flagBuilder) configInit() *ox.FlagSet {
-	return b.finish(ox.Flags().
-		Bool("force", "Overwrite existing config file", ox.NoConfig(), ox.Bind(&b.o.Force)).
-		Bool("global", "Create global config in home directory", ox.NoConfig(), ox.Bind(&b.o.Global)).
-		String("template", "Template to use", ox.Spec("simple|rails|minitest"), ox.Default("simple"),
-			ox.NoConfig(), ox.Bind(&b.o.Template)))
-}
-
-func (b flagBuilder) selfUpdate() *ox.FlagSet {
-	return b.finish(ox.Flags().
-		Bool("check", "Check for a newer release without installing it", ox.NoConfig(), ox.Bind(&b.o.Check)))
-}
-
 var errTooFewWorkers = errors.New("workers must be at least 1")
 
-// finish adds what plur wants from every flag and ox has no option for.
-func (b flagBuilder) finish(flags *ox.FlagSet) *ox.FlagSet {
-	for _, g := range flags.Flags {
-		// As ox.Key("", name) does. The default key of a subcommand's flag
-		// starts with the command, so `plur` and `plur spec` would read
-		// different keys.
-		if g.Keys == nil {
-			g.Keys = map[string]string{"": g.Name}
+// commandTree builds the command line that Options declares, and adds what a
+// struct cannot express.
+func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
+	c, err := ox.NewContext(ox.App(o), ox.Pipe(nil, stdout, io.Discard))
+	if err != nil {
+		return nil, err
+	}
+	apply := func(v any, opts ...ox.Option) { err = errors.Join(err, ox.Apply(v, opts...)) }
+	share := func(to *ox.Command, g *ox.Flag, opts ...ox.Option) {
+		dup := *g
+		apply(&dup, opts...)
+		to.Flags.With(&dup)
+	}
+	root, watch := c.Root, c.Root.Command("watch")
+	flag := func(name string) *ox.Flag { return root.Flag(name, false, false) }
+
+	apply(flag("color"), ox.Valid("auto", "always", "never", "true", "false"))
+	if _, ok := os.LookupEnv("NO_COLOR"); ok {
+		apply(flag("color"), ox.NoConfig()) // NO_COLOR outranks config files, but not --color or PLUR_COLOR
+	}
+	apply(flag("formatter"), ox.Valid("auto", "progress", "summary"))
+	if _, ok := os.LookupEnv("PLUR_WORKERS"); !ok {
+		// ox gap: a flag reads one environment variable. A default of ${env::NAME}
+		// reads a second one, but a config file would win over it.
+		apply(flag("workers"), ox.EnvVar("PARALLEL_TEST_PROCESSORS"))
+	}
+	// ox gap: ox.Valid takes a list of values, and no option takes a rule
+	flag("workers").Valid = append(flag("workers").Valid, func(v any) error {
+		if n, ok := v.(int); ok && n < 1 {
+			return errTooFewWorkers
 		}
-		// ox gap: ox.Valid takes a list of values, and no option takes a rule
-		if g.Name == "workers" {
-			g.Valid = append(g.Valid, func(v any) error {
-				if n, ok := v.(int); ok && n < 1 {
-					return errTooFewWorkers
-				}
-				return nil
-			})
-		}
-	}
-	return flags
-}
-
-// asDefault prepares the flags of a default command for the parent that stands
-// for it. The parent takes them on the command line only. Env and config files
-// fill the default command, so `plur doctor` never fails on PLUR_RSPEC_SPLIT.
-func asDefault(flags *ox.FlagSet) []*ox.Flag {
-	for _, g := range flags.Flags {
-		g.Local, g.NoConfig, g.EnvVar = true, true, ""
-	}
-	return flags.Flags
-}
-
-func hidden(flags []*ox.Flag) []*ox.Flag {
-	for _, g := range flags {
-		g.Hidden = true
-	}
-	return flags
-}
-
-// firstEnv returns the first variable that is set.
-// ox gap: a flag reads one environment variable. A default of ${env::NAME}
-// reads a second one, but a config file would win over it.
-func firstEnv(names ...string) string {
-	for _, name := range names {
-		if _, ok := os.LookupEnv(name); ok {
-			return name
+		return nil
+	})
+	for _, g := range allFlags(root) {
+		if list, ok := map[string]*[]string{"tag": &o.Tags, "exclude-pattern": &o.ExcludePatterns, "ignore": &o.Ignore}[g.Name]; ok {
+			g.Binds = []ox.Binder{&listVar{list: list}}
 		}
 	}
-	return names[0]
+
+	// ox gap: ox has no default subcommand. So `plur` takes the flags of
+	// `plur spec`, and `plur watch` those of `plur watch run`. Env and config
+	// files fill the subcommand only.
+	for _, g := range root.Command("spec").Flags.Flags {
+		share(root, g, ox.Local(), ox.NoEnv(), ox.NoConfig(), ox.Hidden(true))
+	}
+	for _, g := range watch.Command("run").Flags.Flags {
+		share(watch, g, ox.Local(), ox.NoEnv(), ox.NoConfig())
+	}
+	// These do nothing in watch mode. They still parse, but its help omits them.
+	for _, name := range []string{"dry-run", "first-is-1", "workers"} {
+		share(watch, flag(name), ox.Hidden(true))
+	}
+
+	for _, cmd := range allCommands(root) {
+		if len(cmd.Commands) == 0 && len(cmd.Positional) == 0 {
+			apply(cmd, ox.ValidArgs(0, 0))
+		}
+	}
+	return c, errors.Join(err,
+		// the Usage section of a doc comment is one line
+		ox.ApplyPost(root, ox.Spec("[patterns...] [flags]\n  plur <command> [flags]")),
+		ox.ApplyPost(watch, ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]")),
+		finishHelp(root))
 }
 
 // allCommands lists cmd and every command below it.

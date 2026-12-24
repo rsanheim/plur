@@ -3,16 +3,7 @@ package cli
 import (
 	"regexp"
 	"strings"
-
-	"github.com/xo/ox"
 )
-
-// listFlag makes a repeatable flag that takes comma-separated values.
-func listFlag(name, usage string, list *[]string, opts ...ox.Option) *ox.Flag {
-	g := ox.Flags().Slice(name, usage, append(opts, ox.Split(","))...).Flags[0]
-	g.Binds = []ox.Binder{&listVar{list: list}}
-	return g
-}
 
 // listVar adds the values of a flag to list, without the empty ones. It stands
 // in for ox.Split, which takes every backslash as an escape, so that the glob

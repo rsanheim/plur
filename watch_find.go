@@ -26,7 +26,7 @@ func runWatchFind(a *app) error {
 
 	out := logger.StdoutLogger
 
-	path, admitted := planner.Admit(a.Args[0])
+	path, admitted := planner.Admit(a.Options.FilePath)
 	out.Info("checking watch", "file", path)
 	if !admitted {
 		out.Info("ignored", "file", path)

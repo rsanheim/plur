@@ -12,53 +12,20 @@ import (
 	"golang.org/x/term"
 )
 
-const rootExamples = `  plur                                     # Run the detected test suite
-  plur spec/calculator_spec.rb             # Run one file
-  plur --dry-run                           # Preview the test plan
-  plur watch find spec/calculator_spec.rb  # Preview a watch file change`
-
-const rootFooter = `Run "plur spec --help" for the flags that select tests, such as --tag.
-Run "plur <command> --help" for more information on a command.`
-
-const watchExamples = `  plur watch                               # Watch files and run matching tests
-  plur watch find spec/calculator_spec.rb  # Preview which tests a change runs`
-
-const railsBanner = `Run a Rails command once per worker
-
-Runs the configured rails job once per worker, appending the given arguments
-literally. Each worker gets PARALLEL_TEST_GROUPS and TEST_ENV_NUMBER in its
-environment.
-
-Put plur flags before or after the command args. Use -- to pass flags through
-to rails unchanged.`
-
-const railsExamples = `  plur rails db:test:prepare
-  plur rails db:test:prepare -n 4
-  plur rails db:migrate -n 4 -- --trace`
-
-const rakeBanner = `Run a Rake task once per worker
-
-Runs the configured rake job once per worker, appending the given arguments
-literally. Each worker gets PARALLEL_TEST_GROUPS and TEST_ENV_NUMBER in its
-environment.
-
-Put plur flags before or after the command args. Use -- to pass flags through
-to rake unchanged.`
-
-const rakeExamples = `  plur rake db:setup -n 4
-  plur rake -n 1 -- --tasks`
-
 // finishHelp adds the help command and sets the layout of every help page.
 func finishHelp(root *ox.Command) error {
 	for _, cmd := range allCommands(root) {
+		if err := ox.ApplyPost(cmd, ox.CommandSort(false), ox.InheritedFlags(true)); err != nil {
+			return err
+		}
 		help, ok := cmd.Help.(*ox.CommandHelp)
 		if !ok {
 			return fmt.Errorf("command %s: unexpected help type %T", cmd.Name, cmd.Help)
 		}
 		help.Command = helpView(root, cmd)
-		help.CommandSort = false
-		help.CommandSections = []string{daily: "Daily commands", advanced: "Advanced and setup commands"}
-		help.InheritedFlags = true
+		if help.Banner == "" {
+			help.Banner = cmd.Usage
+		}
 	}
 	return ox.NewHelp(root, ox.Hidden(true))
 }

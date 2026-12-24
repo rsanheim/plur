@@ -34,47 +34,9 @@ const (
 	Version      Command = "version"
 )
 
-// Options holds the value of every flag. A flag that the command does not take
-// keeps its zero value.
-type Options struct {
-	ChangeDir  []string
-	Color      string
-	Formatter  string
-	Debug      bool
-	DryRun     bool
-	FirstIs1   bool
-	Use        string
-	Verbose    bool
-	Workers    int
-	DevProfile string
-	Help       bool
-	Version    bool
-
-	// spec
-	Tags            []string
-	ExcludePatterns []string
-	Auto            bool
-	RspecTrace      bool
-	RspecSplit      bool
-
-	// watch
-	Ignore   []string
-	Timeout  int
-	Debounce int
-
-	// self-update
-	Check bool
-
-	// config init
-	Force    bool
-	Global   bool
-	Template string
-}
-
 // Invocation is one fully resolved run of plur.
 type Invocation struct {
 	Command     Command
-	Args        []string // operands, in order
 	Passthrough []string // everything after the first --
 	Options     Options
 
@@ -98,7 +60,7 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	args, passthrough := splitPassthrough(argv)
 	inv := &Invocation{Passthrough: passthrough}
 
-	c, err := ox.NewContext(append(commandTree(&inv.Options), ox.Pipe(nil, stdout, io.Discard))...)
+	c, err := commandTree(&inv.Options, stdout)
 	if err != nil {
 		return nil, fmt.Errorf("invalid command tree: %w", err)
 	}
@@ -119,35 +81,35 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 		return ok && fe.Kind == ox.ErrInvalidValue
 	}
 
-	typed, operands, err := ox.Parse(c, c.Root, args)
+	c.Exec, c.Args, err = ox.Parse(c, c.Root, args)
 	switch {
 	case err != nil:
 		return nil, cmp.Or(failed, err)
-	case typed.Special == "help":
-		cmd, err := helpTopic(c.Root, operands)
+	case c.Exec.Special == "help":
+		cmd, err := helpTopic(c.Root, c.Args)
 		if err != nil {
 			return nil, err
 		}
 		return nil, writeHelp(c, cmd, stdout)
 	case inv.Options.Help:
-		return nil, writeHelp(c, typed, stdout)
+		return nil, writeHelp(c, c.Exec, stdout)
 	case failed != nil:
 		return nil, failed
 	}
 
-	if err := checkSubcommand(typed, operands); err != nil {
+	if err := checkSubcommand(c.Exec, c.Args); err != nil {
 		return nil, err
 	}
-	cmd := defaultCommand(typed)
-	inv.Command, inv.Args = commandName(cmd), operands
+	cmd := defaultCommand(c.Exec)
+	c.Exec, inv.Command = cmd, commandName(cmd)
 	if err := checkScope(c, cmd); err != nil {
 		return nil, err
 	}
 	if len(passthrough) > 0 && !slices.Contains([]Command{Spec, Rails, Rake}, inv.Command) {
 		return nil, usageErrorf(cmd, "passthrough args via -- are only supported for the spec, rails, and rake commands")
 	}
-	if err := cmd.Validate(operands); err != nil {
-		return nil, operandError(cmd, operands, err)
+	if err := c.Validate(); err != nil {
+		return nil, operandError(cmd, c.Args, err)
 	}
 	if inv.Options.Version || inv.Command == Version {
 		inv.Command = Version

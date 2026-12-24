@@ -157,9 +157,9 @@ func (a *app) dispatch() error {
 		runDoctorWithConfig(a.globalConfig, a.runtimeConfig)
 		return nil
 	case cli.Rails:
-		return runPerWorkerJob(a, "rails")
+		return runPerWorkerJob(a, "rails", a.Options.RailsCommand.Args)
 	case cli.Rake:
-		return runPerWorkerJob(a, "rake")
+		return runPerWorkerJob(a, "rake", a.Options.RakeCommand.Args)
 	case cli.RailsInit:
 		return railsinit.Run(a.globalConfig)
 	case cli.SelfUpdate:

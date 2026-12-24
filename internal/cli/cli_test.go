@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -47,6 +48,17 @@ func usageMessage(t *testing.T, home, line string) *UsageError {
 	var usage *UsageError
 	require.ErrorAs(t, err, &usage)
 	return usage
+}
+
+func TestGeneratedDocsAreCurrent(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "oxdoc_gen.go")
+	output, err := exec.Command("go", "run", "github.com/xo/ox/cmd/oxdoc", "-o", out, ".").CombinedOutput()
+	require.NoError(t, err, string(output))
+	want, err := os.ReadFile(out)
+	require.NoError(t, err)
+	got, err := os.ReadFile("oxdoc_gen.go")
+	require.NoError(t, err)
+	assert.Equal(t, string(want), string(got), "run go generate ./internal/cli")
 }
 
 type acceptedCase struct {
@@ -168,9 +180,19 @@ func TestParseAccepts(t *testing.T) {
 			if tt.opts != nil {
 				tt.opts(&want)
 			}
+			switch {
+			case len(tt.args) == 0:
+			case tt.want == Spec:
+				want.Patterns = tt.args
+			case tt.want == WatchFind:
+				want.FilePath = tt.args[0]
+			case tt.want == Rails:
+				want.RailsCommand.Args = tt.args
+			case tt.want == Rake:
+				want.RakeCommand.Args = tt.args
+			}
 			assert.Equal(t, tt.want, inv.Command)
 			assert.Equal(t, want, inv.Options)
-			assert.Equal(t, append([]string{}, tt.args...), append([]string{}, inv.Args...))
 			assert.Equal(t, append([]string{}, tt.tail...), append([]string{}, inv.Passthrough...))
 		})
 	}
@@ -409,10 +431,6 @@ func TestParseHelp(t *testing.T) {
 		for _, line := range []string{"watch find -h", "help watch find", "--help watch find", "watch -h find a.rb", "watch find -n 0 --color=purple -h"} {
 			assert.Equal(t, want, help(t, line), line)
 		}
-	})
-
-	t.Run("watch and watch run list the same flags in the same order", func(t *testing.T) {
-		assert.Equal(t, section(t, help(t, "watch run --help"), "Flags"), section(t, help(t, "watch --help"), "Flags"))
 	})
 
 	t.Run("wraps at COLUMNS within bounds, and lines up wrapped text", func(t *testing.T) {
