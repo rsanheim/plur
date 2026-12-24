@@ -3,6 +3,7 @@
 ## Unreleased
 
 * Parse the command line with [xo/ox](https://github.com/xo/ox) in place of kong.
+  [#290](https://github.com/rsanheim/plur/pull/290)
   * *Breaking:* A true/false setting takes only `true`/`false`, `t`/`f`, or `1`/`0`. `yes` and `no` are errors in a flag (`--dry-run=yes`), an environment variable (`PLUR_DEBUG=yes`), and a config file (`verbose = "yes"`).
   * *Breaking:* Whole numbers are decimal in flags and environment variables. `PLUR_WORKERS=010` is 10, not 8. `0x8` and `1_000` are errors. TOML numbers such as `workers = 0x8` still work.
   * *Breaking:* Config files take each flag under one top-level key. Command-prefixed and nested keys, such as `spec-rspec-split`, `[watch.run] debounce`, and `[dry] run`, no longer work.
