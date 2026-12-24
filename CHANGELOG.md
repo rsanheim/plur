@@ -13,6 +13,7 @@
   * *Breaking:* Commands that take no `--` arguments reject them with exit status 80. `rails:init` accepted them, and other commands exited 1.
   * *Breaking:* In `--tag`, `--exclude-pattern`, and `--ignore` values, a backslash escapes the next character. Write `\\[` for the glob `\[`. An empty `--ignore` turns off the default ignore patterns.
   * *Breaking:* Plur ignores a flag of `spec` or `watch run` before another command, as in `plur --tag slow doctor`. It was an error.
+  * *Breaking:* A flag without its value takes the next word, even if that is a flag. `plur --tag --dry-run` runs the tests that have the tag `--dry-run`. It was an error.
   * `-Cdir` changes directory. Before, Plur accepted it and ran in the current directory.
   * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
   * Usage errors name the flag or the command, and suggest a command for a typo: `plur watch fnd`.

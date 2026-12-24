@@ -146,14 +146,6 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-// A dry run must not become a real run because a value is missing.
-func TestParseKeepsFlagsOutOfValues(t *testing.T) {
-	for _, line := range []string{"--tag --dry-run a.rb", "-vn -d", "--exclude-pattern -C sub"} {
-		_, err := parse(strings.Fields(line), io.Discard, isolate(t))
-		require.ErrorContains(t, err, "missing argument", line)
-	}
-}
-
 func TestParseHelpMarksRspecSplitExperimental(t *testing.T) {
 	var out bytes.Buffer
 	_, err := parse([]string{"spec", "--help"}, &out, isolate(t))

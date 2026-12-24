@@ -97,9 +97,11 @@ func configPaths(home string) ([]string, error) {
 // configKeys lists the keys that set a flag.
 func configKeys(root *ox.Command) []string {
 	var keys []string
-	for _, g := range allFlags(root) {
-		if !g.NoConfig {
-			keys = append(keys, cmp.Or(g.Keys[""], g.Name))
+	for _, cmd := range allCommands(root) {
+		for _, g := range cmd.Flags.Flags {
+			if !g.NoConfig {
+				keys = append(keys, cmp.Or(g.Keys[""], g.Name))
+			}
 		}
 	}
 	return keys

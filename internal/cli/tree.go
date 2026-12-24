@@ -90,14 +90,3 @@ func allCommands(cmd *ox.Command) []*ox.Command {
 	}
 	return all
 }
-
-// allFlags lists every flag definition of cmd and the commands below it.
-func allFlags(cmd *ox.Command) []*ox.Flag {
-	var all []*ox.Flag
-	for _, c := range allCommands(cmd) {
-		if c.Flags != nil {
-			all = append(all, c.Flags.Flags...)
-		}
-	}
-	return all
-}

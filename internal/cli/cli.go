@@ -65,8 +65,6 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 		return nil, fmt.Errorf("invalid command tree: %w", err)
 	}
 
-	args = cutAtMissingValue(c.Root, args)
-
 	c.Exec, c.Args, err = ox.Parse(c, c.Root, args)
 	if errors.Is(err, ErrHelp) {
 		return nil, ErrHelp
