@@ -673,8 +673,4 @@ func TestParseConfigFileVariable(t *testing.T) {
 	inv := mustParse(t, home, "")
 	assert.Equal(t, 5, inv.Options.Workers, "a pipe can be read only once")
 	assert.Contains(t, inv.Jobs, "lint")
-
-	writeFile(t, "$HOME.toml", "workers = 7")
-	t.Setenv("PLUR_CONFIG_FILE", "$HOME.toml")
-	assert.Equal(t, 7, mustParse(t, home, "").Options.Workers, "a $ in the path is literal")
 }

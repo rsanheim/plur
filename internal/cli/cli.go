@@ -65,9 +65,6 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid command tree: %w", err)
 	}
-	// No default and no config path of plur holds a variable, and a $ in the
-	// path of PLUR_CONFIG_FILE is literal.
-	c.Interpolate = nil
 
 	args, nextFlag := cutAtMissingValue(c.Root, args)
 	// Continue is where ox names the command that rejected a flag.
