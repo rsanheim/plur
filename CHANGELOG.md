@@ -14,7 +14,7 @@
   * *Breaking:* In `--tag`, `--exclude-pattern`, and `--ignore` values, a backslash escapes the next character. Write `\\[` for the glob `\[`. An empty `--ignore` turns off the default ignore patterns.
   * `-Cdir` changes directory. Before, Plur accepted it and ran in the current directory.
   * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
-  * Usage errors name the flag and the help page to read, and suggest commands as well as flags. A flag of another command says where it belongs.
+  * Usage errors name the flag and the help page to read, and suggest commands as well as flags.
   * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`.
   * `--help`, `--version`, and `plur version` work with a broken config file.
 

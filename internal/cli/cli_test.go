@@ -240,17 +240,6 @@ func TestParseRejects(t *testing.T) {
 		{"watch --debonce 3", `unknown flag --debonce, did you mean "--debounce"?`, "plur watch --help"},
 		{"rails db:migrate --trace", `unknown flag --trace`, "plur rails --help"},
 		{"--job x", `unknown flag --job`, "plur --help"},
-
-		{"--tag slow doctor", `--tag is a flag of "plur spec", not "plur doctor"`, "plur doctor --help"},
-		{"doctor --tag slow", `--tag is a flag of "plur spec", not "plur doctor"`, "plur doctor --help"},
-		{"--rspec-split watch", `--rspec-split is a flag of "plur spec", not "plur watch run"`, "plur watch run --help"},
-		{"--rspec-split=false watch", `--rspec-split is a flag of "plur spec", not "plur watch run"`, "plur watch run --help"},
-		{"watch --rspec-split", `--rspec-split is a flag of "plur spec", not "plur watch"`, "plur watch --help"},
-		{"watch --timeout 2 find a.rb", `--timeout is a flag of "plur watch run", not "plur watch find"`, "plur watch find --help"},
-		{"watch find a.rb --timeout 3", `--timeout is a flag of "plur watch run", not "plur watch find"`, "plur watch find --help"},
-		{"watch --timeout 0 install", `--timeout is a flag of "plur watch run", not "plur watch install"`, "plur watch install --help"},
-		{"--ignore x watch", `--ignore is a flag of "plur watch", not "plur"`, "plur --help"},
-		{"doctor --check", `--check is a flag of "plur self-update", not "plur doctor"`, "plur doctor --help"},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
 			usage := usageMessage(t, isolate(t), tt.line)
@@ -394,13 +383,11 @@ func TestParseReadsEnv(t *testing.T) {
 		assert.Equal(t, "prof", opts.DevProfile)
 	}
 	assert.False(t, mustParse(t, home, "--rspec-split=false").Options.RspecSplit)
-	assert.Equal(t, WatchRun, mustParse(t, home, "watch").Command, "an env value is not out of scope")
 
 	t.Setenv("PLUR_DEBUG", "0")
 	assert.False(t, mustParse(t, home, "").Options.Debug)
 
 	t.Setenv("PLUR_RSPEC_SPLIT", "junk")
-	mustParse(t, home, "doctor")
 	_, err := parse(nil, io.Discard, home)
 	var configErr *ConfigError
 	require.ErrorAs(t, err, &configErr)

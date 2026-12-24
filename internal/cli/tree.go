@@ -47,13 +47,12 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 	})
 
 	// ox gap: ox has no default subcommand. So `plur` takes the flags of
-	// `plur spec`, and `plur watch` those of `plur watch run`. Env and config
-	// files fill the subcommand only.
+	// `plur spec`, and `plur watch` those of `plur watch run`.
 	for _, g := range root.Command("spec").Flags.Flags {
-		share(root, g, ox.Local(), ox.NoEnv(), ox.NoConfig(), ox.Hidden(true))
+		share(root, g, ox.Local(), ox.Hidden(true))
 	}
 	for _, g := range watch.Command("run").Flags.Flags {
-		share(watch, g, ox.Local(), ox.NoEnv(), ox.NoConfig())
+		share(watch, g, ox.Local())
 	}
 	// These do nothing in watch mode. They still parse, but its help omits them.
 	for _, name := range []string{"dry-run", "first-is-1", "workers"} {

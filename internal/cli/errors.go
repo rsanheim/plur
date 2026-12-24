@@ -95,29 +95,11 @@ func unknownFlagError(cmd *ox.Command, arg string) error {
 	if !long {
 		return usageErrorf(cmd, "unknown flag %s", arg)
 	}
-	if owner := flagOwner(cmd, name); owner != nil {
-		return usageErrorf(cmd, "%s is a flag of %q, not %q", arg,
-			strings.Join(owner.Tree(), " "), strings.Join(cmd.Tree(), " "))
-	}
 	// ox gap: ox suggests commands, not flags, but its completion finds them
 	if matches, _ := defaultCommand(cmd).CompFlags(name, false, false, false); len(matches) > 0 {
 		return usageErrorf(cmd, "unknown flag %s, did you mean %q?", arg, matches[0].Name)
 	}
 	return usageErrorf(cmd, "unknown flag %s", arg)
-}
-
-// flagOwner returns the command that defines the flag, if there is one.
-func flagOwner(cmd *ox.Command, name string) *ox.Command {
-	root := cmd
-	for root.Parent != nil {
-		root = root.Parent
-	}
-	for _, owner := range allCommands(root) {
-		if g := owner.Flag(name, false, false); g != nil && !g.Local {
-			return owner
-		}
-	}
-	return nil
 }
 
 func unknownCommandError(parent *ox.Command, name string) error {

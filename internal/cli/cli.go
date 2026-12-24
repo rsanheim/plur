@@ -92,9 +92,6 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	}
 	cmd := defaultCommand(c.Exec)
 	c.Exec, inv.Command = cmd, commandName(cmd)
-	if err := checkScope(c, cmd); err != nil {
-		return nil, err
-	}
 	if len(passthrough) > 0 && !slices.Contains([]Command{Spec, Rails, Rake}, inv.Command) {
 		return nil, usageErrorf(cmd, "passthrough args via -- are only supported for the spec, rails, and rake commands")
 	}
@@ -214,19 +211,6 @@ func checkSubcommand(cmd *ox.Command, operands []string) error {
 			names = append(names, sub.Name)
 		}
 		return usageErrorf(cmd, "expected a command: %s", strings.Join(names, ", "))
-	}
-	return nil
-}
-
-// checkScope rejects a flag that was typed before a command that does not take
-// it, such as `plur --tag slow doctor`. It runs before c.Fill, so c.Vars has
-// typed flags only, and env and config values never trip it.
-// ox gap: ox checks a flag only against the command it was typed after.
-func checkScope(c *ox.Context, cmd *ox.Command) error {
-	for _, g := range allFlags(c.Root) {
-		if _, typed := c.Vars[g.Name]; typed && cmd.Flag(g.Name, true, false) == nil {
-			return unknownFlagError(cmd, "--"+g.Name)
-		}
 	}
 	return nil
 }

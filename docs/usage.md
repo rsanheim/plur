@@ -84,8 +84,8 @@ When multiple workers report normal RSpec failures, errors outside examples take
 precedence over assertion failures. Within the same category, Plur uses the first
 unsuccessful worker in assignment order, independent of completion order.
 
-Plur returns **80** for a command-line mistake, such as an unknown flag or a flag
-that belongs to another command, and names the help page to read. It returns **1**
+Plur returns **80** for a command-line mistake, such as an unknown flag, and
+names the help page to read. It returns **1**
 for a configuration error.
 
 Rails and Rake commands also preserve worker exit codes, using the first nonzero

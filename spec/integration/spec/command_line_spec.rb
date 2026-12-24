@@ -70,15 +70,6 @@ RSpec.describe "command line" do
       expect(result.err).to include('Run "plur watch --help" for usage.')
     end
 
-    it "rejects a flag of another command on either side of the command" do
-      [["doctor", "--tag", "x"], ["--tag", "x", "doctor"]].each do |args|
-        result = run_plur_allowing_errors(*args)
-
-        expect(result.exit_status).to eq(80)
-        expect(result.err).to include('--tag is a flag of "plur spec", not "plur doctor"')
-      end
-    end
-
     it "does not take the next flag as a value" do
       result = run_plur_allowing_errors("-C", default_ruby_dir, "--tag", "--dry-run")
 
