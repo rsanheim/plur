@@ -71,17 +71,6 @@ RSpec.describe "command line" do
     end
   end
 
-  it "rejects a job key that is not a table" do
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, ".plur.toml"), 'job = "minitest"')
-
-      result = run_plur_allowing_errors("-C", dir, "--dry-run")
-
-      expect(result.exit_status).to eq(1)
-      expect(result.err).to include('Configuration error: .plur.toml: "job" must be a table, such as [job.rspec]')
-    end
-  end
-
   describe "usage errors" do
     it "exits 80 and points at help for an unknown flag" do
       result = run_plur_allowing_errors("--bogus")

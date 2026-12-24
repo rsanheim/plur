@@ -50,9 +50,6 @@ func (inv *Invocation) loadConfig(root *ox.Command, home string) error {
 			return &ConfigError{fmt.Errorf("%s: %w", path, err)}
 		}
 		if md.IsDefined("job") {
-			if tables.Job == nil { // the decoder skips any other type without an error
-				return &ConfigError{fmt.Errorf(`%s: "job" must be a table, such as [job.rspec]`, path)}
-			}
 			inv.Jobs = tables.Job
 		}
 		if md.IsDefined("watch") {
