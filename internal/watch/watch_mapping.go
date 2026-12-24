@@ -9,12 +9,12 @@ import (
 
 // WatchMapping represents a source->target mapping rule for watch mode
 type WatchMapping struct {
-	Name      string   `toml:"name,omitempty" json:"name,omitempty"`
-	Source    string   `toml:"source" json:"source"`
-	Targets   []string `toml:"targets,omitempty" json:"targets,omitempty"`
-	NoTargets bool     `toml:"no_targets,omitempty" json:"no_targets,omitempty"`
-	Jobs      []string `toml:"jobs" json:"jobs"`
-	Ignore    []string `toml:"ignore,omitempty" json:"ignore,omitempty"`
+	Name      string   `toml:"name,omitempty"`
+	Source    string   `toml:"source"`
+	Targets   []string `toml:"targets,omitempty"`
+	NoTargets bool     `toml:"no_targets,omitempty"`
+	Jobs      []string `toml:"jobs"`
+	Ignore    []string `toml:"ignore,omitempty"`
 }
 
 // ValidatePattern reports whether a doublestar glob pattern is well-formed.
