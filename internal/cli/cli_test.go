@@ -643,6 +643,12 @@ func TestParseConfigErrors(t *testing.T) {
 		{"duplicate key", "workers = 1\nworkers = 2", "Key 'workers' has already been defined"},
 		{"number", `workers = "x"`, `--workers: .plur.toml: workers: invalid value: "x" is not a whole number`},
 		{"choice", "color = 42", `--color: .plur.toml: color: invalid value: "42"`},
+		{"job is a string", "job = 'minitest'", `"job" must be a table, such as [job.rspec]`},
+		{"job is a list", "job = []", `"job" must be a table, such as [job.rspec]`},
+		{"job is a list of tables", "[[job]]\ncmd = ['x']", `"job" must be a table, such as [job.rspec]`},
+		{"job entry", "[job]\nrspec = 'x'", `last key "job.rspec"`},
+		{"watch is a string", "watch = 'x'", `last key "watch"`},
+		{"watch entry", "watch = ['x']", `last key "watch"`},
 		{"job field", "[job.rspec]\ncmd = 'bin/rspec'", `last key "job.rspec.cmd"`},
 		{"watch table", "[watch]\nignore = ['x']", `last key "watch"`},
 	} {
@@ -672,6 +678,17 @@ func TestParseConfigFileVariable(t *testing.T) {
 	for range 50 { // ox looks a format up in a map, so one run can pass by luck
 		require.Equal(t, 6, mustParse(t, home, "").Options.Workers, "every config file is TOML")
 	}
+
+	read, write, err := os.Pipe()
+	require.NoError(t, err)
+	defer read.Close()
+	_, err = write.WriteString("workers = 5\njob.lint.cmd = ['lint']")
+	require.NoError(t, err)
+	require.NoError(t, write.Close())
+	t.Setenv("PLUR_CONFIG_FILE", fmt.Sprintf("/dev/fd/%d", read.Fd()))
+	inv := mustParse(t, home, "")
+	assert.Equal(t, 5, inv.Options.Workers, "a pipe can be read only once")
+	assert.Contains(t, inv.Jobs, "lint")
 
 	writeFile(t, "$HOME.toml", "workers = 7")
 	t.Setenv("PLUR_CONFIG_FILE", "$HOME.toml")
