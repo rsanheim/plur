@@ -2,7 +2,6 @@ package cli
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"slices"
 
@@ -18,10 +17,9 @@ const (
 	advanced
 )
 
-// commandTree is plur's whole command line. The flags write to o. args are the
-// words that will be parsed.
-func commandTree(o *Options, args []string) []ox.Option {
-	b := flagBuilder{o, args}
+// commandTree is plur's whole command line. The flags write to o.
+func commandTree(o *Options) []ox.Option {
+	b := flagBuilder{o}
 
 	patterns := ox.Arg("patterns", "Spec files or patterns to run (default: spec/**/*_spec.rb)", ox.SliceT, ox.Optional())
 	noArgs := ox.ValidArgs(0, 0)
@@ -58,7 +56,7 @@ func commandTree(o *Options, args []string) []ox.Option {
 			ox.Spec("[flags]\n  plur watch find <changed-file> [flags]\n  plur watch <command> [flags]"),
 			ox.Example(watchExamples),
 			ox.Footer(`Run "plur watch <command> --help" for more information on a command.`),
-			b.watch().With(asDefault(b.watchRun())...),
+			ox.Flags().With(asDefault(b.watchRun())...).With(b.watch().Flags...),
 			command("run", "Run watch mode", daily, b.watchRun(), noArgs),
 			command("find", "Show what would be executed for a given file change", daily,
 				ox.Spec("<file-path> [flags]"),
@@ -78,10 +76,7 @@ func command(name, usage string, section int, opts ...ox.Option) ox.Option {
 
 // flagBuilder makes the flag sets. Every call returns new flags, because ox
 // needs a separate definition for each command that takes a flag.
-type flagBuilder struct {
-	o    *Options
-	args []string
-}
+type flagBuilder struct{ o *Options }
 
 func (b flagBuilder) global() *ox.FlagSet {
 	o := b.o
@@ -116,21 +111,22 @@ func (b flagBuilder) global() *ox.FlagSet {
 func (b flagBuilder) spec() *ox.FlagSet {
 	o := b.o
 	return b.finish(ox.Flags().
-		Slice("tag", "Filter RSpec by tag (repeatable)", ox.Spec("TAG"), ox.Split(","), ox.Bind(&o.Tags)).
-		Slice("exclude-pattern", "Exclude test files matching glob (repeatable)",
-			ox.Spec("GLOB"), ox.Split(","), ox.Bind(&o.ExcludePatterns)).
+		With(listFlag("tag", "Filter RSpec by tag (repeatable, comma-separated)", &o.Tags, ox.Spec("TAG"))).
+		With(listFlag("exclude-pattern", "Exclude test files matching glob (repeatable, comma-separated)",
+			&o.ExcludePatterns, ox.Spec("GLOB"))).
 		Bool("auto", "Automatically run bundle install before tests", ox.Bind(&o.Auto)).
 		Bool("rspec-trace", "Prefix stdout/stderr with source file path (RSpec only)", ox.Bind(&o.RspecTrace)).
-		Bool("rspec-split", "EXPERIMENTAL: split slow files across workers ($PLUR_RSPEC_SPLIT)",
+		Bool("rspec-split", "EXPERIMENTAL: split long-running RSpec files across workers ($PLUR_RSPEC_SPLIT)",
 			ox.EnvVar("PLUR_RSPEC_SPLIT"), ox.Bind(&o.RspecSplit)))
 }
 
 // watch returns the flags of the whole watch family. It hides the global flags
 // that do nothing there; they still parse.
+// ox gap: a command cannot hide a flag that it inherits, only define its own.
 func (b flagBuilder) watch() *ox.FlagSet {
 	flags := b.finish(ox.Flags().
-		Slice("ignore", "Patterns to ignore from watch events (default: .git/**, node_modules/**)",
-			ox.Spec("GLOB"), ox.Split(","), ox.Key("", "watch-ignore"), ox.Bind(&b.o.Ignore)))
+		With(listFlag("ignore", "Patterns to ignore from watch events, comma-separated (default: .git/**, node_modules/**)",
+			&b.o.Ignore, ox.Spec("GLOB"), ox.Key("", "watch-ignore"))))
 	unused := slices.DeleteFunc(b.global().Flags, func(g *ox.Flag) bool {
 		return !slices.Contains([]string{"dry-run", "first-is-1", "workers"}, g.Name)
 	})
@@ -165,15 +161,6 @@ func (b flagBuilder) finish(flags *ox.FlagSet) *ox.FlagSet {
 		// command, so `plur` and `plur spec` would read different keys
 		if g.Keys == nil {
 			g.Keys = map[string]string{"": g.Name}
-		}
-		// ox gap: ox reads `--tag --dry-run` as the tag "--dry-run"
-		if g.Type == ox.StringT || g.Type == ox.SliceT {
-			g.Valid = append(g.Valid, func(v any) error {
-				if s := fmt.Sprint(v); looksLikeFlag(s) && slices.Contains(b.args, s) {
-					return errors.New("looks like a flag")
-				}
-				return nil
-			})
 		}
 		// ox gap: ox.Valid takes a list of values, not a rule
 		if g.Name == "workers" {

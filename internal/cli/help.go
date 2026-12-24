@@ -2,10 +2,14 @@ package cli
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/xo/ox"
+	"golang.org/x/term"
 )
 
 const rootExamples = `  plur                                     # Run the detected test suite
@@ -73,12 +77,56 @@ func helpView(root, cmd *ox.Command) *ox.Command {
 		}
 	}
 	if cmd != root {
+		// ox gap: ox misaligns wrapped text in a section without a short flag,
+		// so --help goes with the command's own flags
 		view.Flags = ox.Flags()
 		for g := range cmd.WalkFlags(true, true) {
 			if !slices.Contains(root.Flags.Flags, g) {
 				view.Flags.With(g)
 			}
 		}
+		view.Flags.With(root.Flag("help", false, false))
 	}
 	return &view
+}
+
+// helpTopic returns the command that `plur help <words>` asks about.
+// ox gap: the help command of ox shows the nearest command for a wrong word.
+func helpTopic(root *ox.Command, words []string) (*ox.Command, error) {
+	cmd := root
+	for _, word := range words {
+		if len(cmd.Commands) == 0 {
+			break // an operand, as in `plur help spec a_spec.rb`
+		}
+		next := cmd.Command(word)
+		if next == nil {
+			return nil, unknownCommandError(cmd, word)
+		}
+		cmd = next
+	}
+	return cmd, nil
+}
+
+// writeHelp writes the help page of cmd. It returns ErrHelp when that worked.
+func writeHelp(c *ox.Context, cmd *ox.Command, stdout io.Writer) error {
+	// ox gap: the width is a global, and ox does not read it from the terminal
+	ox.DefaultWrapWidth = min(max(columns(stdout), 72), 120)
+	if _, err := cmd.HelpContext(c).WriteTo(stdout); err != nil {
+		return err
+	}
+	return ErrHelp
+}
+
+// columns returns the width of the terminal, or 95, the width that ox uses, when
+// there is no terminal.
+func columns(stdout io.Writer) int {
+	if n, err := strconv.Atoi(os.Getenv("COLUMNS")); err == nil {
+		return n
+	}
+	if f, ok := stdout.(*os.File); ok {
+		if n, _, err := term.GetSize(int(f.Fd())); err == nil && n > 0 {
+			return n
+		}
+	}
+	return 95
 }

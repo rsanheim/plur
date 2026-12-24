@@ -3,12 +3,13 @@
 package cli
 
 import (
-	"context"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/rsanheim/plur/internal/framework"
@@ -97,34 +98,40 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	args, passthrough := splitPassthrough(argv)
 	inv := &Invocation{Passthrough: passthrough}
 
-	c, err := ox.NewContext(append(commandTree(&inv.Options, args), ox.Pipe(nil, stdout, io.Discard))...)
+	c, err := ox.NewContext(append(commandTree(&inv.Options), ox.Pipe(nil, stdout, io.Discard))...)
 	if err != nil {
 		return nil, fmt.Errorf("invalid command tree: %w", err)
 	}
-	c.Interpolate = nil // a $ in a path or a value is only a $
+	// ox gap: no option turns off the expansion of a $ in a path or a value
+	c.Interpolate = nil
 
-	// ox gap: a FlagError does not say which command rejected the flag
-	failed := c.Root
-	c.Continue = func(cmd *ox.Command, _ error) bool {
-		failed = cmd
-		return cmd.OnErr == ox.OnErrContinue
+	args, nextFlag := cutAtMissingValue(c.Root, args)
+	// ox gap: a FlagError does not say which command rejected the flag. The
+	// parse goes on after a bad value, because a later --help wins.
+	var failed error
+	c.Continue = func(cmd *ox.Command, err error) bool {
+		if cmd.OnErr == ox.OnErrContinue {
+			return true
+		}
+		failed = cmp.Or(failed, flagError(cmd, err, nextFlag))
+		fe, ok := errors.AsType[*ox.FlagError](err)
+		return ok && fe.Kind == ox.ErrInvalidValue
 	}
 
 	typed, operands, err := ox.Parse(c, c.Root, args)
 	switch {
 	case err != nil:
-		return nil, flagError(failed, err)
+		return nil, cmp.Or(failed, err)
 	case typed.Special == "help":
-		c.Exec, c.Args = typed, operands
-		if err := c.Run(context.Background()); !errors.Is(err, ox.ErrExit) {
+		cmd, err := helpTopic(c.Root, operands)
+		if err != nil {
 			return nil, err
 		}
-		return nil, ErrHelp
+		return nil, writeHelp(c, cmd, stdout)
 	case inv.Options.Help:
-		if _, err := typed.HelpContext(c).WriteTo(stdout); err != nil {
-			return nil, err
-		}
-		return nil, ErrHelp
+		return nil, writeHelp(c, typed, stdout)
+	case failed != nil:
+		return nil, failed
 	}
 
 	if err := checkSubcommand(typed, operands); err != nil {
@@ -141,9 +148,9 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	if err := cmd.Validate(operands); err != nil {
 		return nil, operandError(cmd, operands, err)
 	}
-	if inv.Options.Version {
+	if inv.Options.Version || inv.Command == Version {
 		inv.Command = Version
-		return inv, nil
+		return inv, nil // the version needs no config
 	}
 
 	for _, dir := range inv.Options.ChangeDir {
@@ -172,6 +179,58 @@ func splitPassthrough(args []string) (before, after []string) {
 	}
 	return args, nil
 }
+
+// cutAtMissingValue cuts args where the value of a flag should be but the next
+// word is a flag, as in `--tag --dry-run`, so that ox reports a missing value.
+// It also returns that word.
+// ox gap: ox takes any next word as the value.
+func cutAtMissingValue(root *ox.Command, args []string) (before []string, nextFlag string) {
+	for i, word := range args {
+		if i == 0 || !looksLikeFlag(word) {
+			continue
+		}
+		g := takesNextWord(root, args[i-1])
+		if g == nil {
+			continue
+		}
+		if _, err := strconv.Atoi(word); err == nil && g.Type == ox.IntT {
+			continue // a negative number
+		}
+		return args[:i], word
+	}
+	return args, ""
+}
+
+// takesNextWord returns the flag in word that takes the next word as its value:
+// `--tag`, `-n` or `-vn`, but not `--tag=x`, `-n4` or `-v`. A name takes a
+// value in every command or in none, so the command does not matter.
+func takesNextWord(root *ox.Command, word string) *ox.Flag {
+	if !looksLikeFlag(word) {
+		return nil
+	}
+	flags := allFlags(root)
+	if name, long := strings.CutPrefix(word, "--"); long {
+		i := slices.IndexFunc(flags, func(g *ox.Flag) bool { return g.Name == name && !g.NoArg })
+		if i < 0 {
+			return nil
+		}
+		return flags[i]
+	}
+	for rest := word[1:]; rest != ""; rest = rest[1:] {
+		i := slices.IndexFunc(flags, func(g *ox.Flag) bool { return g.Short == rest[:1] })
+		switch {
+		case i < 0:
+			return nil
+		case !flags[i].NoArg && len(rest) == 1:
+			return flags[i]
+		case !flags[i].NoArg:
+			return nil
+		}
+	}
+	return nil
+}
+
+func looksLikeFlag(s string) bool { return len(s) > 1 && s[0] == '-' }
 
 // defaultCommand returns the command that cmd stands for: `plur` is
 // `plur spec`, and `plur watch` is `plur watch run`.
@@ -210,12 +269,12 @@ func checkSubcommand(cmd *ox.Command, operands []string) error {
 }
 
 // checkScope rejects a flag that was typed before a command that does not take
-// it, such as `plur --tag slow doctor`. Only typed flags count, so env and
-// config values never trip it.
+// it, such as `plur --tag slow doctor`. It runs before c.Fill, so c.Vars has
+// typed flags only, and env and config values never trip it.
 // ox gap: ox checks a flag only against the command it was typed after.
 func checkScope(c *ox.Context, cmd *ox.Command) error {
 	for _, g := range allFlags(c.Root) {
-		if v, ok := c.Vars[g.Name]; ok && v.WasSet() && cmd.Flag(g.Name, true, false) == nil {
+		if _, typed := c.Vars[g.Name]; typed && cmd.Flag(g.Name, true, false) == nil {
 			return unknownFlagError(cmd, "--"+g.Name)
 		}
 	}

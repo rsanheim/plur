@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,7 +20,7 @@ func isolate(t *testing.T) string {
 	t.Helper()
 	for _, name := range []string{
 		"PLUR_COLOR", "PLUR_FORMATTER", "PLUR_DEBUG", "PLUR_WORKERS", "PARALLEL_TEST_PROCESSORS",
-		"PLUR_RSPEC_SPLIT", "PLUR_DEV_PROFILE", "PLUR_CONFIG_FILE", "NO_COLOR",
+		"PLUR_RSPEC_SPLIT", "PLUR_DEV_PROFILE", "PLUR_CONFIG_FILE", "NO_COLOR", "COLUMNS",
 	} {
 		t.Setenv(name, "") // restores the variable after the test
 		require.NoError(t, os.Unsetenv(name))
@@ -146,6 +147,9 @@ func TestParseAccepts(t *testing.T) {
 		{line: "-n 2 -n 6", want: Spec, opts: func(o *Options) { o.Workers = 6 }},
 		{line: "--color=true", want: Spec, opts: func(o *Options) { o.Color = "true" }},
 		{line: "--tag=-x", want: Spec, opts: func(o *Options) { o.Tags = []string{"-x"} }},
+		{line: "--tag=-v -v", want: Spec, opts: func(o *Options) { o.Tags = []string{"-v"}; o.Verbose = true }},
+		{line: "--tag - -v", want: Spec, opts: func(o *Options) { o.Tags = []string{"-"}; o.Verbose = true }},
+		{line: "watch --timeout -1 -v", want: WatchRun, opts: func(o *Options) { o.Timeout = -1; o.Verbose = true }},
 		{line: "--exclude-pattern a,b --exclude-pattern c", want: Spec, opts: func(o *Options) { o.ExcludePatterns = []string{"a", "b", "c"} }},
 		{line: "--auto --rspec-trace", want: Spec, opts: func(o *Options) { o.Auto = true; o.RspecTrace = true }},
 		{line: "--dev-profile prof doctor", want: Doctor, opts: func(o *Options) { o.DevProfile = "prof" }},
@@ -153,7 +157,6 @@ func TestParseAccepts(t *testing.T) {
 		{line: "config init", want: ConfigInit, opts: func(o *Options) { o.Template = "simple" }},
 		{line: "config init --force --global --template rails", want: ConfigInit,
 			opts: func(o *Options) { o.Force = true; o.Global = true; o.Template = "rails" }},
-		{line: "version", want: Version},
 	} {
 		t.Run(tt.line, func(t *testing.T) {
 			inv := mustParse(t, isolate(t), tt.line)
@@ -202,6 +205,13 @@ func TestParseRejects(t *testing.T) {
 		{"--color --dry-run", color, "plur --help"},
 		{"--no-color", `--no-color is no longer supported; use --color=never`, "plur --help"},
 		{"--tag", `--tag needs a value`, "plur spec --help"},
+		{"--tag --tag x", `--tag needs a value, but got "--tag"`, "plur spec --help"},
+		{"-vn -d", `--workers needs a value, but got "-d"`, "plur --help"},
+		{"-n 0 --bogus", `--workers: workers must be at least 1`, "plur --help"},
+		{"--bogus --help", `unknown flag --bogus`, "plur --help"},
+		{"help bogus", `unknown command "bogus" for "plur"`, "plur --help"},
+		{"help doctr", `unknown command "doctr" for "plur", did you mean "doctor"?`, "plur --help"},
+		{"help watch bogus", `unknown command "bogus" for "plur watch"`, "plur watch --help"},
 		{"--tag --dry-run a.rb", `--tag needs a value, but got "--dry-run"`, "plur spec --help"},
 		{"watch --ignore --timeout 2", `--ignore needs a value, but got "--timeout"`, "plur watch --help"},
 
@@ -232,11 +242,62 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-func TestParseVersionFlagSkipsConfig(t *testing.T) {
+func TestParseSplitsListsAtCommas(t *testing.T) {
+	for _, tt := range []struct {
+		value string
+		want  []string
+	}{
+		{"", nil},
+		{",", nil},
+		{"foo,", []string{"foo"}},
+		{",a,,b", []string{"a", "b"}},
+		{`a\,b,c`, []string{"a,b", "c"}},
+		{`spec/\[id\]/**,x`, []string{`spec/\[id\]/**`, "x"}},
+		{`a\\,b`, []string{`a\\`, "b"}},
+		{`a\`, []string{`a\`}},
+	} {
+		t.Run(tt.value, func(t *testing.T) {
+			home := isolate(t)
+			fromLine, err := parse([]string{"--tag", tt.value, "--exclude-pattern=" + tt.value}, io.Discard, home)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, fromLine.Options.Tags)
+			assert.Equal(t, tt.want, fromLine.Options.ExcludePatterns)
+			watching, err := parse([]string{"watch", "--ignore", tt.value}, io.Discard, home)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, watching.Options.Ignore)
+
+			writeFile(t, ".plur.toml", fmt.Sprintf("tag = '%[1]s'\nexclude-pattern = '%[1]s'\nwatch-ignore = '%[1]s'", tt.value))
+			assert.Equal(t, tt.want, mustParse(t, home, "").Options.Tags)
+			assert.Equal(t, tt.want, mustParse(t, home, "").Options.ExcludePatterns)
+			assert.Equal(t, tt.want, mustParse(t, home, "watch").Options.Ignore)
+		})
+	}
+
+	t.Run("an element of a TOML list is whole", func(t *testing.T) {
+		home := isolate(t)
+		writeFile(t, ".plur.toml", `tag = ['a,b', '', 'x\,y', '\[id\]']`)
+		assert.Equal(t, []string{"a,b", `x\,y`, `\[id\]`}, mustParse(t, home, "").Options.Tags)
+	})
+}
+
+// The next word of the command line is never the value of a flag when it is a
+// flag. Any other source can hold such a value.
+func TestParseTakesFlagLikeValuesFromConfig(t *testing.T) {
+	home := isolate(t)
+	writeFile(t, ".plur.toml", `
+tag = ["-d"]
+use = "-d"
+`)
+	opts := mustParse(t, home, "-d").Options
+	assert.Equal(t, []string{"-d"}, opts.Tags)
+	assert.Equal(t, "-d", opts.Use)
+}
+
+func TestParseVersionSkipsConfig(t *testing.T) {
 	home := isolate(t)
 	writeFile(t, ".plur.toml", "workers = ")
 
-	for _, line := range []string{"--version", "doctor --version", "--version watch"} {
+	for _, line := range []string{"--version", "doctor --version", "--version watch", "version", "version -C missing"} {
 		assert.Equal(t, Version, mustParse(t, home, line).Command, line)
 	}
 }
@@ -262,6 +323,7 @@ func TestParseChangeDir(t *testing.T) {
 		"doctor -C":    "-C flag requires a directory argument",
 		"--change-dir": "--change-dir flag requires a directory argument",
 		"-C --dry-run": "-C flag requires a directory argument",
+		"-C -C spec":   "-C flag requires a directory argument",
 		"-C missing":   "failed to change directory to missing: chdir missing: no such file or directory",
 	} {
 		t.Run(line, func(t *testing.T) {
@@ -344,8 +406,39 @@ func TestParseHelp(t *testing.T) {
 	t.Run("every way to ask gives the same page", func(t *testing.T) {
 		want := help(t, "watch find --help")
 		assert.Contains(t, want, "plur watch find <file-path> [flags]")
-		for _, line := range []string{"watch find -h", "help watch find", "--help watch find", "watch -h find a.rb"} {
+		for _, line := range []string{"watch find -h", "help watch find", "--help watch find", "watch -h find a.rb", "watch find -n 0 --color=purple -h"} {
 			assert.Equal(t, want, help(t, line), line)
+		}
+	})
+
+	t.Run("watch and watch run list the same flags in the same order", func(t *testing.T) {
+		assert.Equal(t, section(t, help(t, "watch run --help"), "Flags"), section(t, help(t, "watch --help"), "Flags"))
+	})
+
+	t.Run("wraps at COLUMNS within bounds, and lines up wrapped text", func(t *testing.T) {
+		for columns, widest := range map[string]int{"": 95, "junk": 95, "20": 72, "80": 80, "100": 100, "500": 120} {
+			home := isolate(t)
+			t.Setenv("COLUMNS", columns)
+			for _, line := range []string{"--help", "spec --help", "watch --help", "self-update --help"} {
+				var out bytes.Buffer
+				_, err := parse(strings.Fields(line), &out, home)
+				require.ErrorIs(t, err, ErrHelp)
+
+				_, flags, ok := strings.Cut(out.String(), "\nFlags:\n")
+				require.True(t, ok)
+				column := 0
+				for text := range strings.Lines(flags) {
+					text = strings.TrimRight(text, "\n")
+					if strings.HasPrefix(strings.TrimSpace(text), "-") && !strings.HasPrefix(text, strings.Repeat(" ", 12)) {
+						assert.LessOrEqual(t, len(text), widest, text)
+						name := strings.TrimLeft(text, " ")
+						column = len(text) - len(strings.TrimLeft(name[strings.Index(name, "  "):], " "))
+					} else if strings.HasPrefix(text, "  ") {
+						assert.LessOrEqual(t, len(text), widest, text)
+						assert.Len(t, text, column+len(strings.TrimLeft(text, " ")), "%s at %s: %q", line, columns, text)
+					}
+				}
+			}
 		}
 	})
 

@@ -31,8 +31,9 @@ func usageErrorf(cmd *ox.Command, format string, args ...any) *UsageError {
 }
 
 // flagError words an error of ox.Parse. cmd is the command that was being
-// parsed. The kind, the flag and the value come from the fields of ox.FlagError.
-func flagError(cmd *ox.Command, err error) error {
+// parsed, and nextFlag is the flag that stands where a missing value should be.
+// The kind, the flag and the value come from the fields of ox.FlagError.
+func flagError(cmd *ox.Command, err error, nextFlag string) error {
 	fe, ok := errors.AsType[*ox.FlagError](err)
 	if !ok {
 		return usageErrorf(cmd, "%v", err)
@@ -45,7 +46,7 @@ func flagError(cmd *ox.Command, err error) error {
 	}
 
 	name := "--" + fe.Flag.Name
-	noValue := fe.Kind == ox.ErrMissingArgument || tookNextFlag(fe)
+	noValue := fe.Kind == ox.ErrMissingArgument
 	numErr, isNumErr := errors.AsType[*strconv.NumError](err)
 	switch {
 	case errors.Is(err, errTooFewWorkers):
@@ -54,12 +55,13 @@ func flagError(cmd *ox.Command, err error) error {
 		return fmt.Errorf("%s flag requires a directory argument", fe.Arg)
 	case noValue && fe.Flag.Name == "color":
 		return usageErrorf(cmd, "--color needs a value; use --color=auto, --color=always, or --color=never")
-	case noValue && fe.Value != "":
-		return usageErrorf(cmd, "%s needs a value, but got %q", name, fe.Value)
+	case noValue && nextFlag != "":
+		return usageErrorf(cmd, "%s needs a value, but got %q", name, nextFlag)
 	case noValue:
 		return usageErrorf(cmd, "%s needs a value", name)
 	case len(fe.Flag.Allowed) > 0:
-		// Spec holds the documented values. Allowed also has aliases, such as --color=true.
+		// ox gap: Allowed is all that ox knows, and it has the undocumented
+		// --color=true. Spec, the text for help, has the documented values.
 		choices := strings.ReplaceAll(fe.Flag.Spec, "|", ", ")
 		return usageErrorf(cmd, "%s must be one of %s, but got %q", name, choices, fe.Value)
 	case isNumErr:
@@ -67,14 +69,6 @@ func flagError(cmd *ox.Command, err error) error {
 	}
 	return usageErrorf(cmd, "%s: %v", name, fe.Err)
 }
-
-// tookNextFlag reports whether the bad value of a flag is the next word of the
-// command line and looks like a flag, as in `--color --dry-run`.
-func tookNextFlag(fe *ox.FlagError) bool {
-	return looksLikeFlag(fe.Value) && !strings.HasSuffix(fe.Word, fe.Value)
-}
-
-func looksLikeFlag(s string) bool { return len(s) > 1 && s[0] == '-' }
 
 // fillError words an error of ox's Context.Fill, which names the flag and the
 // variable or file. It replaces the strconv text that a bad number ends with.
