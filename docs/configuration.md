@@ -47,6 +47,9 @@ cmd = ["bundle", "exec", "ruby", "-Itest"]
 * `verbose` - Enable verbose output (default: false)
 * `use` - Default job to use (default: auto-detect based on project structure)
 
+Other run flags use their long name as a top-level key, such as `rspec-split = true` or `dry-run = true`.
+`--ignore` is `watch-ignore`. Run `plur --debug doctor` to list keys that Plur does not recognize.
+
 ## Job Configuration
 
 A job defines a command and the files it runs against. Plur includes jobs for
@@ -183,7 +186,7 @@ cmd = ["bundle", "exec", "rake"]
 framework = "passthrough"
 ```
 
-`plur rails <args>` and `plur rake <args>` run the configured command once per worker. Arguments are appended literally — Plur does not discover files or parse test output for these commands. Put Plur flags like `-n` before `--`; arguments after `--` are passed through to Rails/Rake.
+`plur rails <args>` and `plur rake <args>` run the configured command once per worker. Arguments are appended literally — Plur does not discover files or parse test output for these commands. Put Plur flags like `-n` anywhere before `--`; arguments after `--` are passed through to Rails/Rake.
 
 ### Custom Job Examples
 

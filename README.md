@@ -73,7 +73,7 @@ plur rake app:my_task -n 1 -- --option1      # Pass Rake-specific flags after --
 
 `plur rails <args>` and `plur rake <args>` run the task once per worker and set `PARALLEL_TEST_GROUPS` and `TEST_ENV_NUMBER`. Plur does not set or alter `RAILS_ENV`.
 
-Arguments are appended literally; put Plur flags like `-n` before `--`, and use `--` to pass flags through to Rails/Rake.
+Arguments are appended literally; put Plur flags like `-n` anywhere before `--`, and use `--` to pass flags through to Rails/Rake.
 
 ### Explicit Framework Selection
 
