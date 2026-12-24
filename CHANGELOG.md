@@ -8,7 +8,7 @@
   * *Breaking:* Whole numbers are decimal in flags and environment variables. `PLUR_WORKERS=010` is 10, not 8. `0x8` and `1_000` are errors. TOML numbers such as `workers = 0x8` still work.
   * *Breaking:* Config files take each flag under one top-level key. Command-prefixed and nested keys, such as `spec-rspec-split`, `[watch.run] debounce`, and `[dry] run`, no longer work.
   * *Breaking:* These config keys no longer work: `ignore` (use `watch-ignore`), `version`, `check`, `template`, `force`, and `global`.
-  * *Breaking:* `PLUR_CONFIG_FILE` needs a `.toml` file name. Other names, and pipes such as `/dev/fd/3`, are errors. A variable in the path, such as `$HOME`, is expanded.
+  * *Breaking:* `PLUR_CONFIG_FILE` needs a `.toml` file name. Other names, and pipes such as `/dev/fd/3`, are errors.
   * *Breaking:* An invalid value in an environment variable or config file, such as `PLUR_WORKERS=abc`, `PLUR_COLOR=purple`, or `color = "purple"`, always exits 1. Some of these exited 80.
   * *Breaking:* Commands that take no `--` arguments reject them with exit status 80. `rails:init` accepted them, and other commands exited 1.
   * *Breaking:* In `--tag`, `--exclude-pattern`, and `--ignore` values, a backslash escapes the next character. Write `\\[` for the glob `\[`. An empty `--ignore` turns off the default ignore patterns.
