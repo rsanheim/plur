@@ -574,6 +574,12 @@ func TestParseConfigFileVariable(t *testing.T) {
 	_, err := parse(nil, io.Discard, home)
 	require.EqualError(t, err, "Config file specified in PLUR_CONFIG_FILE does not exist or is not readable: nope.toml")
 
+	writeFile(t, "plur.json", "workers = 6")
+	t.Setenv("PLUR_CONFIG_FILE", "plur.json")
+	for range 50 { // ox looks a format up in a map, so one run can pass by luck
+		require.Equal(t, 6, mustParse(t, home, "").Options.Workers, "every config file is TOML")
+	}
+
 	writeFile(t, "$HOME.toml", "workers = 7")
 	t.Setenv("PLUR_CONFIG_FILE", "$HOME.toml")
 	assert.Equal(t, 7, mustParse(t, home, "").Options.Workers, "a $ in the path is literal")

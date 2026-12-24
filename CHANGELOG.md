@@ -8,7 +8,7 @@
   * Usage errors name the flag and the help page to read, and suggest commands as well as flags. A flag of another command says where it belongs.
   * `rails:init` and other commands that take no `--` arguments reject them with exit status 80.
   * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`. `--help` and `--version` work with a broken config file.
-  * `verbose = true` and `debug = true` in a config file apply to logging. `-C` can repeat, as in git.
+  * `-C` can repeat, as in git. Before, Plur used only the first one.
   * Config files take each flag under its own name only. Undocumented nested and command-prefixed keys, such as `[watch.run] debounce` and `spec-rspec-split`, no longer work.
   * Boolean environment variables take `1`/`0` or `true`/`false`, not `yes`/`no`.
 

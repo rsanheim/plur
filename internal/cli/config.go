@@ -93,12 +93,14 @@ func configPaths(home string) ([]string, error) {
 // decoder that plur already uses.
 // ox gap: ox picks the format of a config file by its extension.
 func registerTOML(path string) {
-	ext := strings.TrimPrefix(filepath.Ext(path), ".")
-	ox.RegisterConfigFormat(ox.TOMLT, func(data []byte) (ox.Config, error) {
+	decode := func(data []byte) (ox.Config, error) {
 		var values map[string]any
 		_, err := toml.NewDecoder(bytes.NewReader(data)).Decode(&values)
 		return ox.MapConfig(values), err
-	}, "toml", ext)
+	}
+	ext := strings.TrimPrefix(filepath.Ext(path), ".")
+	ox.RegisterConfigFormat(ox.TOMLT, decode, "toml", ext)
+	ox.RegisterConfigFormat(ox.JSONT, decode, ext) // replaces ox's own format for .json
 }
 
 // configKeys lists the keys that set a flag.
