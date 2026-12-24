@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.84.0 - 2026-12-24
+
+* Run `plur self-update` to update a standalone installation on macOS or Linux.
+  Use `plur self-update --check` to check for updates without installing.
+  [#286](https://github.com/rsanheim/plur/pull/286)
+* Summary mode now shows failures as workers report them, including in CI logs. RSpec prints
+  the rerun command. Minitest prints the test name and assertion location when available.
+  [#283](https://github.com/rsanheim/plur/pull/283)
+* Update doublestar to 4.10.7 and x/term to 0.49.0.
+  [#237](https://github.com/rsanheim/plur/pull/237), [#264](https://github.com/rsanheim/plur/pull/264)
+
 ## v0.83.0 - 2026-12-12
 
 * Build Plur with [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5) for security fixes in JSON, MIME, multipart form, and HTTP handling.
