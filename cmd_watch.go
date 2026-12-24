@@ -23,8 +23,29 @@ import (
 	"github.com/xo/ox"
 )
 
+// IgnorePatterns keeps ox's list parsing for repeated flags and TOML arrays.
+type IgnorePatterns []string
+
+// Globs drops empty entries before deciding whether to use the watch defaults.
+func (patterns IgnorePatterns) Globs() ([]string, error) {
+	var globs []string
+	for _, pattern := range patterns {
+		if pattern == "" {
+			continue
+		}
+		if !watch.ValidatePattern(pattern) {
+			return nil, fmt.Errorf("invalid --ignore pattern %q", pattern)
+		}
+		globs = append(globs, filepath.ToSlash(pattern))
+	}
+	if len(globs) == 0 {
+		return watch.DefaultIgnorePatterns, nil
+	}
+	return globs, nil
+}
+
 type WatchFlags struct {
-	Ignore []string `ox:"Patterns to ignore from watch events (repeatable),key:watch-ignore"`
+	Ignore IgnorePatterns `ox:"Patterns to ignore from watch events (repeatable),key:watch-ignore"`
 	Run    struct {
 		Timeout  int `ox:"Exit after this many seconds,local,key:watch-run-timeout"`
 		Debounce int `ox:"Debounce delay in milliseconds,default:30,local,key:watch-run-debounce"`
@@ -66,14 +87,9 @@ func (cli *PlurCLI) buildWatchPlanner() (watch.Planner, error) {
 		cwd = resolved
 	}
 
-	ignorePatterns := cli.Watch.Ignore
-	if len(ignorePatterns) == 0 {
-		ignorePatterns = watch.DefaultIgnorePatterns
-	}
-	for _, pattern := range ignorePatterns {
-		if !watch.ValidatePattern(pattern) {
-			return watch.Planner{}, fmt.Errorf("invalid --ignore pattern %q", pattern)
-		}
+	ignorePatterns, err := cli.Watch.Ignore.Globs()
+	if err != nil {
+		return watch.Planner{}, err
 	}
 
 	return watch.Planner{
