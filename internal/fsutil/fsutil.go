@@ -25,7 +25,7 @@ func DirExists(path string) bool {
 
 // ReplaceBinary stages the executable on the same filesystem for a single rename.
 func ReplaceBinary(binaryPath string, data []byte, mode os.FileMode) error {
-	temp, err := os.CreateTemp(filepath.Dir(binaryPath), "."+filepath.Base(binaryPath)+"-*")
+	temp, err := os.CreateTemp(filepath.Dir(binaryPath), "."+filepath.Base(binaryPath)+"-*.tmp")
 	if err != nil {
 		return err
 	}
