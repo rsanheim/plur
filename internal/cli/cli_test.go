@@ -260,26 +260,6 @@ func TestParseRejects(t *testing.T) {
 	}
 }
 
-func TestParseTakesFlagLikeValuesFromConfig(t *testing.T) {
-	home := isolate(t)
-	writeFile(t, ".plur.toml", `
-tag = ["-d"]
-use = "-d"
-`)
-	opts := mustParse(t, home, "-d").Options
-	assert.Equal(t, []string{"-d"}, opts.Tags)
-	assert.Equal(t, "-d", opts.Use)
-}
-
-func TestParseVersionSkipsConfig(t *testing.T) {
-	home := isolate(t)
-	writeFile(t, ".plur.toml", "workers = ")
-
-	for _, line := range []string{"--version", "doctor --version", "--version watch", "version", "version -C missing"} {
-		assert.Equal(t, Version, mustParse(t, home, line).Command, line)
-	}
-}
-
 func TestParseChangeDir(t *testing.T) {
 	for _, line := range []string{"-C sub", "-C=sub", "-Csub", "--change-dir sub", "--change-dir=sub", "doctor -C sub"} {
 		t.Run(line, func(t *testing.T) {

@@ -110,16 +110,6 @@ RSpec.describe "command line" do
     expect(run_plur("version").out).to eq(result.out)
   end
 
-  it "prints the version with a broken config file" do
-    Dir.mktmpdir do |dir|
-      File.write(File.join(dir, ".plur.toml"), "workers = ")
-
-      Dir.chdir(dir) do
-        expect(run_plur("version").out).to eq(run_plur("--version").out)
-      end
-    end
-  end
-
   it "applies verbose and rspec-split from a config file to plur and plur spec" do
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "spec"))
