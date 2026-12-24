@@ -43,6 +43,45 @@ RSpec.describe "command line" do
     end
   end
 
+  describe "comma-separated lists" do
+    it "drops an empty tag" do
+      Dir.chdir(project_fixture!("rspec-success-simple")) do
+        result = run_plur("-n", "2", "--tag", "")
+
+        expect(result.out).to include("14 examples, 0 failures")
+      end
+    end
+
+    it "keeps the backslashes of a glob" do
+      Dir.mktmpdir do |dir|
+        FileUtils.mkdir_p(File.join(dir, "spec", "[id]"))
+        File.write(File.join(dir, "spec", "a_spec.rb"), "")
+        File.write(File.join(dir, "spec", "[id]", "b_spec.rb"), "")
+
+        result = run_plur("-C", dir, "--dry-run", "--exclude-pattern", 'spec/\[id\]/**')
+
+        expect(result.err).to include("[dry-run] Running 1 spec [rspec]")
+      end
+    end
+
+    it "keeps the default watch ignores for an empty --ignore" do
+      result = run_plur_allowing_errors("watch", "find", ".git/foo.rb", "--ignore", "")
+
+      expect(result.out).to include("msg=ignored file=.git/foo.rb")
+    end
+  end
+
+  it "rejects a job key that is not a table" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".plur.toml"), 'job = "minitest"')
+
+      result = run_plur_allowing_errors("-C", dir, "--dry-run")
+
+      expect(result.exit_status).to eq(1)
+      expect(result.err).to include('Configuration error: .plur.toml: "job" must be a table, such as [job.rspec]')
+    end
+  end
+
   describe "usage errors" do
     it "exits 80 and points at help for an unknown flag" do
       result = run_plur_allowing_errors("--bogus")
@@ -95,6 +134,14 @@ RSpec.describe "command line" do
       end
     end
 
+    it "rejects a command that help does not know" do
+      result = run_plur_allowing_errors("help", "watch", "bogus")
+
+      expect(result.exit_status).to eq(80)
+      expect(result.out).to be_empty
+      expect(result.err).to include('unknown command "bogus" for "plur watch"')
+    end
+
     it "rejects config without a command" do
       result = run_plur_allowing_errors("config")
 
@@ -108,6 +155,16 @@ RSpec.describe "command line" do
 
     expect(result.out).to match(/\Aplur version=\S+\z/)
     expect(run_plur("version").out).to eq(result.out)
+  end
+
+  it "prints the version with a broken config file" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, ".plur.toml"), "workers = ")
+
+      Dir.chdir(dir) do
+        expect(run_plur("version").out).to eq(run_plur("--version").out)
+      end
+    end
   end
 
   it "applies verbose and rspec-split from a config file to plur and plur spec" do

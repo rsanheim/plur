@@ -36,6 +36,12 @@ RSpec.describe "help output" do
     expect(advanced_commands).to include("version")
   end
 
+  it "wraps to the width of the terminal", :pty do
+    result = run_in_pty("sh", "-c", 'stty cols 80 <&1 && exec "$0" --help', plur_binary, chdir: default_ruby_dir, env: {"COLUMNS" => nil})
+
+    expect(result.out.lines.map { |line| line.chomp.length }.max).to be_between(70, 80)
+  end
+
   it "leads watch help with default watch mode and preview workflows" do
     result = run_plur("watch", "--help")
 
