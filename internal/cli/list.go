@@ -14,9 +14,9 @@ func listFlag(name, usage string, list *[]string, opts ...ox.Option) *ox.Flag {
 	return g
 }
 
-// listVar adds the values of a flag to list, without the empty ones.
-// ox gap: ox.Split drops every backslash, so that the glob `\[id\]` becomes
-// `[id]`, and it keeps empty values.
+// listVar adds the values of a flag to list, without the empty ones. It stands
+// in for ox.Split, which takes every backslash as an escape, so that the glob
+// `\[id\]` becomes `[id]`, and which keeps empty values.
 type listVar struct {
 	list  *[]string
 	split bool

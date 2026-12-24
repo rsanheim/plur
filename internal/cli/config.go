@@ -121,9 +121,9 @@ func configPaths(home string) ([]string, error) {
 }
 
 // registerTOML makes ox read the extensions as TOML, with the decoder that plur
-// already uses. It replaces the JSON format of ox, the only other one, so that
-// .json has one decoder.
-// ox gap: ox picks the format of a config file by its extension, from a global.
+// already uses. ox picks the format of a file by its extension, and plur reads
+// PLUR_CONFIG_FILE as TOML whatever its name. So this replaces the JSON format
+// of ox, the only other one, and .json has one decoder.
 func registerTOML(exts []string) {
 	ox.RegisterConfigFormat(ox.JSONT, func(data []byte) (ox.Config, error) {
 		var values map[string]any

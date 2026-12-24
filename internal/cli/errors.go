@@ -60,8 +60,8 @@ func flagError(cmd *ox.Command, err error, nextFlag string) error {
 	case noValue:
 		return usageErrorf(cmd, "%s needs a value", name)
 	case len(fe.Flag.Allowed) > 0:
-		// ox gap: Allowed is all that ox knows, and it has the undocumented
-		// --color=true. Spec, the text for help, has the documented values.
+		// Allowed has the undocumented --color=true as well. Spec, the text for
+		// help, has the documented values.
 		choices := strings.ReplaceAll(fe.Flag.Spec, "|", ", ")
 		return usageErrorf(cmd, "%s must be one of %s, but got %q", name, choices, fe.Value)
 	case isNumErr:

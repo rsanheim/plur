@@ -121,8 +121,8 @@ func (b flagBuilder) spec() *ox.FlagSet {
 }
 
 // watch returns the flags of the whole watch family. It hides the global flags
-// that do nothing there; they still parse.
-// ox gap: a command cannot hide a flag that it inherits, only define its own.
+// that do nothing there; they still parse. A command hides a flag that it
+// inherits by defining its own hidden one.
 func (b flagBuilder) watch() *ox.FlagSet {
 	flags := b.finish(ox.Flags().
 		With(listFlag("ignore", "Patterns to ignore from watch events, comma-separated (default: .git/**, node_modules/**)",
@@ -157,12 +157,13 @@ var errTooFewWorkers = errors.New("workers must be at least 1")
 // finish adds what plur wants from every flag and ox has no option for.
 func (b flagBuilder) finish(flags *ox.FlagSet) *ox.FlagSet {
 	for _, g := range flags.Flags {
-		// ox gap: the default key of a subcommand's flag starts with the
-		// command, so `plur` and `plur spec` would read different keys
+		// As ox.Key("", name) does. The default key of a subcommand's flag
+		// starts with the command, so `plur` and `plur spec` would read
+		// different keys.
 		if g.Keys == nil {
 			g.Keys = map[string]string{"": g.Name}
 		}
-		// ox gap: ox.Valid takes a list of values, not a rule
+		// ox gap: ox.Valid takes a list of values, and no option takes a rule
 		if g.Name == "workers" {
 			g.Valid = append(g.Valid, func(v any) error {
 				if n, ok := v.(int); ok && n < 1 {
@@ -193,7 +194,8 @@ func hidden(flags []*ox.Flag) []*ox.Flag {
 }
 
 // firstEnv returns the first variable that is set.
-// ox gap: a flag reads one environment variable.
+// ox gap: a flag reads one environment variable. A default of ${env::NAME}
+// reads a second one, but a config file would win over it.
 func firstEnv(names ...string) string {
 	for _, name := range names {
 		if _, ok := os.LookupEnv(name); ok {

@@ -102,12 +102,13 @@ func parse(argv []string, stdout io.Writer, home string) (*Invocation, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid command tree: %w", err)
 	}
-	// ox gap: no option turns off the expansion of a $ in a path or a value
+	// No default and no config path of plur holds a variable, and a $ in the
+	// path of PLUR_CONFIG_FILE is literal.
 	c.Interpolate = nil
 
 	args, nextFlag := cutAtMissingValue(c.Root, args)
-	// ox gap: a FlagError does not say which command rejected the flag. The
-	// parse goes on after a bad value, because a later --help wins.
+	// Continue is where ox names the command that rejected a flag. The parse
+	// goes on after a bad value, because a later --help wins.
 	var failed error
 	c.Continue = func(cmd *ox.Command, err error) bool {
 		if cmd.OnErr == ox.OnErrContinue {

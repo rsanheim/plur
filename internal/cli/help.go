@@ -63,9 +63,9 @@ func finishHelp(root *ox.Command) error {
 	return ox.NewHelp(root, ox.Hidden(true))
 }
 
-// helpView returns cmd as its help page shows it.
-// ox gap: ox lists direct subcommands only, so `watch run` would be missing
-// from the root page, and it calls every inherited flag global, even --ignore.
+// helpView returns cmd as its help page shows it. plur lists every command
+// that runs, such as `watch run`, where ox lists the direct subcommands, and it
+// keeps the flags of a parent command, such as --ignore, out of the global ones.
 func helpView(root, cmd *ox.Command) *ox.Command {
 	view := *cmd
 	view.Commands = nil
@@ -77,8 +77,8 @@ func helpView(root, cmd *ox.Command) *ox.Command {
 		}
 	}
 	if cmd != root {
-		// ox gap: ox misaligns wrapped text in a section without a short flag,
-		// so --help goes with the command's own flags
+		// ox gap: ox misaligns wrapped text in a section where no flag has a
+		// short name, so -h, --help goes with the command's own flags
 		view.Flags = ox.Flags()
 		for g := range cmd.WalkFlags(true, true) {
 			if !slices.Contains(root.Flags.Flags, g) {
@@ -90,8 +90,8 @@ func helpView(root, cmd *ox.Command) *ox.Command {
 	return &view
 }
 
-// helpTopic returns the command that `plur help <words>` asks about.
-// ox gap: the help command of ox shows the nearest command for a wrong word.
+// helpTopic returns the command that `plur help <words>` asks about. A wrong
+// word is an error, where the help command of ox shows the nearest command.
 func helpTopic(root *ox.Command, words []string) (*ox.Command, error) {
 	cmd := root
 	for _, word := range words {
@@ -109,7 +109,7 @@ func helpTopic(root *ox.Command, words []string) (*ox.Command, error) {
 
 // writeHelp writes the help page of cmd. It returns ErrHelp when that worked.
 func writeHelp(c *ox.Context, cmd *ox.Command, stdout io.Writer) error {
-	// ox gap: the width is a global, and ox does not read it from the terminal
+	// ox leaves the width of the terminal to the program
 	ox.DefaultWrapWidth = min(max(columns(stdout), 72), 120)
 	if _, err := cmd.HelpContext(c).WriteTo(stdout); err != nil {
 		return err
