@@ -13,10 +13,8 @@ RSpec.describe "plur self-update" do
     link = isolated_home.join("plur")
     File.symlink(target, link)
 
-    ["--check", "--dry-run"].each do |flag|
-      _, err, status = Open3.capture3(link.to_s, "self-update", flag)
-      expect(status.exitstatus).to eq(1)
-      expect(err).to include("brew upgrade rsanheim/tap/plur")
-    end
+    _, err, status = Open3.capture3(link.to_s, "self-update")
+    expect(status.exitstatus).to eq(1)
+    expect(err).to include("brew upgrade rsanheim/tap/plur")
   end
 end

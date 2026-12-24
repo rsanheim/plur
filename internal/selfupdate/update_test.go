@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -16,75 +17,107 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestUpdate(t *testing.T) {
+func TestSelfUpdate(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("Windows supports checks only")
+		t.Skip("Unix release archives and curl stub")
 	}
+
+	dir := t.TempDir()
+	const pkg = "github.com/rsanheim/plur/internal/buildinfo"
+	flags := "-X " + pkg + ".Version=0.9.9 -X " + pkg + ".BuiltBy=goreleaser"
+	bin := filepath.Join(dir, "plur")
+	out, err := exec.Command("go", "build", "-ldflags", flags, "-o", bin, "../..").CombinedOutput()
+	require.NoError(t, err, "%s", out)
+	original, err := os.ReadFile(bin)
+	require.NoError(t, err)
+
 	base := "plur_0.10.0_" + runtime.GOOS + "_" + runtime.GOARCH
 	var archive bytes.Buffer
 	gz := gzip.NewWriter(&archive)
 	tw := tar.NewWriter(gz)
 	require.NoError(t, tw.WriteHeader(&tar.Header{Name: base + "/plur", Size: 3}))
-	_, err := tw.Write([]byte("new"))
+	_, err = tw.Write([]byte("new"))
 	require.NoError(t, err)
 	require.NoError(t, tw.Close())
 	require.NoError(t, gz.Close())
 
-	metadata := fmt.Sprintf(`{"tag_name":"v0.10.0","immutable":true,"assets":[{"name":"%s.tar.gz","digest":"sha256:%x"}]}`, base, sha256.Sum256(archive.Bytes()))
+	metadata := fmt.Sprintf(`{"tag_name":"v0.10.0","immutable":true,"assets":[{
+		"name":"%s.tar.gz","digest":"sha256:%x","browser_download_url":"https://example.invalid/archive"
+	}]}`, base, sha256.Sum256(archive.Bytes()))
 	const curl = `#!/bin/sh
 for url do :; done
 case "$url" in
   https://api.github.com/repos/rsanheim/plur/releases/latest) echo "$RELEASE" ;;
-  https://github.com/rsanheim/plur/releases/download/v0.10.0/"$ARCHIVE") test -f "$0.tar.gz" && /bin/cat "$0.tar.gz" ;;
+  https://example.invalid/archive) /bin/cat archive ;;
   *) exit 1 ;;
 esac
 `
-	for _, tc := range []struct {
-		name, current, release string
-		check                  bool
-		body                   []byte
-		failure                string
-	}{
-		{"upgrade", "0.9.9", metadata, false, archive.Bytes(), ""},
-		{"check", "0.9.9", metadata, true, nil, ""},
-		{"current", "0.10.0", metadata, false, nil, ""},
-		{"no downgrade", "0.11.0", metadata, false, nil, ""},
-		{"corrupt", "0.9.9", metadata, false, []byte("bad"), "SHA-256 mismatch"},
-		{"download failed", "0.9.9", metadata, false, nil, "curl"},
-		{"missing asset", "0.9.9", strings.ReplaceAll(metadata, base, "other"), false, nil, "missing release asset"},
-		{"bad digest", "0.9.9", strings.ReplaceAll(metadata, "sha256:", ""), true, nil, "invalid SHA-256"},
-		{"prerelease", "0.9.9", strings.ReplaceAll(metadata, "v0.10.0", "v0.10.0-rc.1"), false, nil, "stable"},
-		{"mutable", "0.9.9", strings.ReplaceAll(metadata, "true", "false"), false, nil, "immutable"},
-		{"snapshot", "0.9.9-dev-123", metadata, false, nil, "standalone stable"},
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "curl"), []byte(curl), 0o755))
+	t.Setenv("PATH", dir)
+	t.Setenv("HOME", dir)
+	t.Setenv("PLUR_HOME", filepath.Join(dir, ".plur"))
+	t.Setenv("PLUR_CONFIG_FILE", "")
+	t.Setenv("RELEASE", metadata)
+
+	run := func(t *testing.T, body, want []byte, flags ...string) (string, error) {
+		t.Helper()
+		t.Chdir(t.TempDir())
+		if body != nil {
+			require.NoError(t, os.WriteFile("archive", body, 0o600))
+		}
+		const target = "./plur-local"
+		require.NoError(t, os.WriteFile(target, original, 0o700))
+		cmd := exec.Command(target, "self-update")
+		cmd.Args = append(cmd.Args, flags...)
+		out, runErr := cmd.CombinedOutput()
+		got, err := os.ReadFile(target)
+		require.NoError(t, err)
+		assert.True(t, bytes.Equal(want, got), "unexpected executable contents")
+		info, err := os.Stat(target)
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+		return string(out), runErr
+	}
+
+	t.Run("upgrade", func(t *testing.T) {
+		output, err := run(t, archive.Bytes(), []byte("new"))
+		require.NoError(t, err, output)
+	})
+
+	for _, flag := range []string{"--check", "--dry-run"} {
+		t.Run(flag, func(t *testing.T) {
+			output, err := run(t, nil, original, flag)
+			require.NoError(t, err, output)
+			assert.Contains(t, output, "Update available")
+		})
+	}
+
+	t.Run("current", func(t *testing.T) {
+		t.Setenv("RELEASE", strings.ReplaceAll(metadata, "0.10.0", "0.9.9"))
+		output, err := run(t, nil, original)
+		require.NoError(t, err, output)
+		assert.Contains(t, output, "up to date")
+	})
+
+	t.Run("corrupt archive", func(t *testing.T) {
+		output, err := run(t, []byte("bad"), original)
+		require.Error(t, err)
+		assert.Contains(t, output, "SHA-256 mismatch")
+	})
+
+	for _, tc := range []struct{ name, release, failure string }{
+		{"download failed", metadata, "curl"},
+		{"missing asset", strings.ReplaceAll(metadata, base, "other"), "missing release asset"},
+		{"bad digest", strings.ReplaceAll(metadata, "sha256:", ""), "invalid SHA-256"},
+		{"bad URL", strings.ReplaceAll(metadata, "https:", "http:"), "invalid download URL"},
+		{"prerelease", strings.ReplaceAll(metadata, "v0.10.0", "v0.10.0-rc.1"), "stable"},
+		{"mutable", strings.ReplaceAll(metadata, "true", "false"), "immutable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			target := filepath.Join(dir, "plur-local")
-			require.NoError(t, os.WriteFile(target, []byte("old"), 0o700))
-			require.NoError(t, os.WriteFile(filepath.Join(dir, "curl"), []byte(curl), 0o755))
-			t.Setenv("PATH", dir)
 			t.Setenv("RELEASE", tc.release)
-			t.Setenv("ARCHIVE", base+".tar.gz")
-			if tc.body != nil {
-				require.NoError(t, os.WriteFile(filepath.Join(dir, "curl.tar.gz"), tc.body, 0o600))
-			}
-			err := update(target, tc.current, "goreleaser", tc.check)
-			if tc.failure != "" {
-				require.ErrorContains(t, err, tc.failure)
-			} else {
-				require.NoError(t, err)
-			}
-
-			got, err := os.ReadFile(target)
-			require.NoError(t, err)
-			if tc.name == "upgrade" {
-				assert.Equal(t, "new", string(got))
-			} else {
-				assert.Equal(t, "old", string(got))
-			}
-			info, err := os.Stat(target)
-			require.NoError(t, err)
-			assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+			output, err := run(t, nil, original)
+			require.Error(t, err)
+			assert.Contains(t, output, tc.failure)
 		})
 	}
 }

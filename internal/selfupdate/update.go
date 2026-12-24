@@ -16,17 +16,15 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/rsanheim/plur/internal/buildinfo"
 	"github.com/rsanheim/plur/internal/fsutil"
 )
 
-type release struct {
-	Tag                          string `json:"tag_name"`
-	Immutable, Draft, Prerelease bool
-	Assets                       []struct{ Name, Digest string }
+type asset struct {
+	Name, Digest string
+	URL          string `json:"browser_download_url"`
 }
 
 func Run(check bool) error {
@@ -34,10 +32,6 @@ func Run(check bool) error {
 	if err != nil {
 		return err
 	}
-	return update(exe, buildinfo.Version, buildinfo.BuiltBy, check)
-}
-
-func update(exe, current, builder string, check bool) error {
 	path, err := filepath.EvalSymlinks(exe)
 	if err != nil {
 		return err
@@ -45,8 +39,9 @@ func update(exe, current, builder string, check bool) error {
 	if strings.Contains(path, "/Cellar/plur/") {
 		return errors.New("managed by Homebrew. Run brew upgrade rsanheim/tap/plur")
 	}
-	installed := version(current)
-	if builder != "goreleaser" || installed == nil {
+	current := buildinfo.Version
+	stable := regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+	if buildinfo.BuiltBy != "goreleaser" || !stable.MatchString(current) {
 		return errors.New("self-update requires a standalone stable Plur release")
 	}
 	if runtime.GOOS == "windows" && !check {
@@ -61,16 +56,19 @@ func update(exe, current, builder string, check bool) error {
 	if err != nil {
 		return err
 	}
-	var r release
+	var r struct {
+		Tag                          string `json:"tag_name"`
+		Immutable, Draft, Prerelease bool
+		Assets                       []asset
+	}
 	if err := json.Unmarshal(data, &r); err != nil {
 		return fmt.Errorf("reading GitHub release: %w", err)
 	}
 	latest, tagged := strings.CutPrefix(r.Tag, "v")
-	next := version(latest)
-	if !tagged || next == nil || !r.Immutable || r.Draft || r.Prerelease {
+	if !tagged || !stable.MatchString(latest) || !r.Immutable || r.Draft || r.Prerelease {
 		return errors.New("expected an immutable stable GitHub release")
 	}
-	if slices.Compare(next, installed) <= 0 {
+	if latest == current {
 		fmt.Printf("Plur %s is up to date\n", current)
 		return nil
 	}
@@ -80,20 +78,27 @@ func update(exe, current, builder string, check bool) error {
 	if runtime.GOOS == "windows" {
 		name = base + ".zip"
 	}
-	digest, err := r.digest(name)
-	if err != nil {
-		return err
+	i := slices.IndexFunc(r.Assets, func(a asset) bool { return a.Name == name })
+	if i < 0 {
+		return fmt.Errorf("missing release asset %s", name)
+	}
+	selected := r.Assets[i]
+	if !strings.HasPrefix(selected.URL, "https://") {
+		return fmt.Errorf("invalid download URL for %s", name)
+	}
+	if !regexp.MustCompile(`^sha256:[0-9a-f]{64}$`).MatchString(selected.Digest) {
+		return fmt.Errorf("invalid SHA-256 digest for %s", name)
 	}
 	if check {
 		fmt.Printf("Update available: Plur %s -> %s\n", current, latest)
 		return nil
 	}
 
-	archive, err := download("https://github.com/rsanheim/plur/releases/download/" + r.Tag + "/" + name)
+	archive, err := download(selected.URL)
 	if err != nil {
 		return err
 	}
-	if fmt.Sprintf("sha256:%x", sha256.Sum256(archive)) != digest {
+	if fmt.Sprintf("sha256:%x", sha256.Sum256(archive)) != selected.Digest {
 		return fmt.Errorf("SHA-256 mismatch for %s", name)
 	}
 	binary, err := extract(archive, base+"/plur")
@@ -108,35 +113,6 @@ func update(exe, current, builder string, check bool) error {
 	}
 	fmt.Printf("Updated Plur %s -> %s at %s\n", current, latest, path)
 	return nil
-}
-
-func (r release) digest(name string) (string, error) {
-	for _, asset := range r.Assets {
-		if asset.Name == name {
-			if !regexp.MustCompile(`^sha256:[0-9a-f]{64}$`).MatchString(asset.Digest) {
-				return "", fmt.Errorf("invalid SHA-256 digest for %s", name)
-			}
-			return asset.Digest, nil
-		}
-	}
-	return "", fmt.Errorf("missing release asset %s", name)
-}
-
-// Accept only the canonical X.Y.Z baked into stable GoReleaser builds.
-func version(s string) []uint64 {
-	parts := strings.Split(s, ".")
-	if len(parts) != 3 {
-		return nil
-	}
-	var numbers []uint64
-	for _, part := range parts {
-		n, err := strconv.ParseUint(part, 10, 64)
-		if err != nil || strconv.FormatUint(n, 10) != part {
-			return nil
-		}
-		numbers = append(numbers, n)
-	}
-	return numbers
 }
 
 func download(url string) ([]byte, error) {
