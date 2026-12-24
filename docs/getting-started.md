@@ -51,8 +51,12 @@ For standalone stable releases on macOS and Linux, run `plur self-update` to ins
 stable release. Plur uses `curl` to download the archive, verifies its SHA-256 digest and replaces
 the executable you ran. Use `plur self-update --check` or `--dry-run` to check without installing.
 
-For Homebrew, run `brew upgrade rsanheim/tap/plur`. If another package manager controls your
-installation, update through that manager. Windows supports `--check` and manual downloads.
+For Homebrew, run `brew upgrade rsanheim/tap/plur`. For mise, run
+`mise upgrade --bump github:rsanheim/plur` to update the version in your config. If you use
+the `plur` alias, run `mise upgrade --bump plur` instead.
+
+For other managed installations, update through your package manager. Windows supports `--check`
+and manual downloads.
 
 ## Verify
 

@@ -36,8 +36,14 @@ func Run(check bool) error {
 	if err != nil {
 		return err
 	}
-	if strings.Contains(path, "/Cellar/plur/") {
+	resolved := filepath.ToSlash(path)
+	switch {
+	case strings.Contains(resolved, "/Cellar/plur/"):
 		return errors.New("managed by Homebrew. Run brew upgrade rsanheim/tap/plur")
+	case strings.Contains(resolved, "/mise/installs/github-rsanheim-plur/"):
+		return errors.New("managed by mise. Run mise upgrade --bump github:rsanheim/plur")
+	case strings.Contains(resolved, "/mise/installs/plur/"):
+		return errors.New("managed by mise. Run mise upgrade --bump plur")
 	}
 	current := buildinfo.Version
 	stable := regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
