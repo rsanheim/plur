@@ -50,15 +50,15 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 		share(watch, flag(name), ox.Hidden(true))
 	}
 
-	// ox gap: a flag takes any next word as its value, so `--tag --dry-run`
-	// would run the tests that have the tag "--dry-run".
+	// A flag takes the next word as its value, so `--tag --dry-run` would be a
+	// real run of the tests that have the tag "--dry-run".
 	for _, cmd := range allCommands(root) {
 		if cmd.Flags == nil {
 			continue
 		}
 		for _, g := range cmd.Flags.Flags {
 			if g.Type == ox.StringT || g.Type == ox.SliceT {
-				g.Valid = append(g.Valid, notAFlag)
+				g.Valid = append(g.Valid, notDryRun)
 			}
 		}
 	}
@@ -80,10 +80,9 @@ func commandTree(o *Options, stdout io.Writer) (*ox.Context, error) {
 	return c, err
 }
 
-// notAFlag rejects a value that starts with a dash.
-func notAFlag(v any) error {
-	if s, ok := v.(string); ok && len(s) > 1 && s[0] == '-' {
-		return errors.New("expected a value, not a flag")
+func notDryRun(v any) error {
+	if v == "--dry-run" {
+		return errors.New("expected a value")
 	}
 	return nil
 }
