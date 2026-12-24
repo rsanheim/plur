@@ -3,14 +3,19 @@
 ## Unreleased
 
 * Parse the command line with [xo/ox](https://github.com/xo/ox) in place of kong.
-  * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
+  * *Breaking:* A true/false setting takes only `true`/`false`, `t`/`f`, or `1`/`0`. `yes` and `no` are errors in a flag (`--dry-run=yes`), an environment variable (`PLUR_DEBUG=yes`), and a config file (`verbose = "yes"`).
+  * *Breaking:* Whole numbers are decimal in flags and environment variables. `PLUR_WORKERS=010` is 10, not 8. `0x8` and `1_000` are errors. TOML numbers such as `workers = 0x8` still work.
+  * *Breaking:* Config files take each flag under one top-level key. Command-prefixed and nested keys, such as `spec-rspec-split`, `[watch.run] debounce`, and `[dry] run`, no longer work.
+  * *Breaking:* These config keys no longer work: `ignore` (use `watch-ignore`), `version`, `check`, `template`, `force`, and `global`.
+  * *Breaking:* An invalid value in an environment variable or config file, such as `PLUR_WORKERS=0`, `PLUR_COLOR=purple`, or `workers = 0`, always exits 1. Some of these exited 80.
+  * *Breaking:* Commands that take no `--` arguments reject them with exit status 80. `rails:init` accepted them, and other commands exited 1.
+  * *Breaking:* `plur help <unknown>` is a usage error.
   * `-Cdir` changes directory. Before, Plur accepted it and ran in the current directory.
-  * Usage errors name the flag and the help page to read, and suggest commands as well as flags. A flag of another command says where it belongs.
-  * `rails:init` and other commands that take no `--` arguments reject them with exit status 80.
-  * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`. `--help` and `--version` work with a broken config file.
   * `-C` can repeat, as in git. Before, Plur used only the first one.
-  * Config files take each flag under its own name only. Undocumented nested and command-prefixed keys, such as `[watch.run] debounce` and `spec-rspec-split`, no longer work.
-  * Boolean environment variables take `1`/`0` or `true`/`false`, not `yes`/`no`.
+  * Flags can go between file arguments and tasks: `plur a_spec.rb -n 3 b_spec.rb`, `plur rails db:migrate -n 3 db:seed`. `-n=8` also works.
+  * Usage errors name the flag and the help page to read, and suggest commands as well as flags. A flag of another command says where it belongs.
+  * Help has a new layout. `plur watch --help` lists `--timeout` and `--debounce`.
+  * `--help`, `--version`, and `plur version` work with a broken config file.
 
 ## v0.84.0 - 2026-12-24
 

@@ -105,9 +105,10 @@ and streams Minitest's native output. Exit codes still reflect the suite result.
 
 ### Excluding Tests From Discovery
 
-Use `--exclude-pattern` (repeatable) to drop matching files from the test plan
-before workers run. Patterns use doublestar semantics. Patterns that match no
-selected files are ignored.
+Use `--exclude-pattern` to drop matching files from the test plan before workers
+run. Repeat the flag or separate patterns with commas; `\,` is a literal comma.
+Patterns use doublestar semantics. Patterns that match no selected files are
+ignored.
 
 ```bash
 # Skip a single file
