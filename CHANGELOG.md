@@ -2,16 +2,17 @@
 
 ## Unreleased
 
-* Switch the CLI to [ox](https://github.com/xo/ox). Run `plur help watch find` for help on a
-  nested command. Flags can go between paths, and `-Cdir` selects the project before Plur
-  reads its configuration. Watch reloads now work with a relative `-C`.
-  * Plur rejects tags beginning with `--`. To pass a literal `--foo` tag to RSpec,
-    use `plur -- --tag=--foo`.
-  * Watch commands reject unused run options such as `--workers` and `--dry-run`.
-    Use `plur watch find <file>` to preview a change.
-  * Use decimal integers and `true` or `false` for flags and environment variables.
-    For example, `-n010` means ten workers, and `PLUR_DEBUG=yes` is invalid.
-  * In comma-separated flag values, a backslash escapes the next character.
+* You can now put flags between test paths, as in `plur spec/models -n 2 spec/services`.
+  Help and version commands work even if your config file has errors.
+  [#291](https://github.com/rsanheim/plur/pull/291)
+* `plur -Cmyapp` now reads `myapp/.plur.toml`. Reloading `plur watch` keeps the same project
+  when you use a relative path with `-C`.
+* `plur watch` now rejects `--workers` and `--dry-run`. Use `plur watch find <file>` to preview
+  what a change would run.
+* In scripts, pass `--dry-run` on its own. **`--dry-run=` runs the tests.** Omit `--tag`
+  when its value is empty. Plur now rejects tag values that start with `--`.
+* Use decimal worker counts (`-n010` means 10) and `PLUR_DEBUG=true` instead of `PLUR_DEBUG=yes`.
+  In `--tag`, `--exclude-pattern` and `--ignore`, double each literal backslash.
 
 ## v0.84.0 - 2026-12-24
 

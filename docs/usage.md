@@ -5,34 +5,23 @@
 ### Running Tests
 
 ```bash
-# Run all specs with the default worker count
-plur
-
-# Explicit "spec" command (same as default)
-plur spec
-
-# Specify number of workers
-plur -n 4
-plur --workers 8
-
-# Dry run - see what would be executed
-plur --dry-run
-
-# Run from another directory (like git -C)
-plur -C path/to/project
+plur                                     # Run the full suite
+plur spec                                # Same as plur
+plur -n 4                                # Use four workers
+plur --workers 8                         # Use eight workers
+plur -C path/to/project                  # Run in another directory
+plur --dry-run                           # Preview the test plan
+plur spec/models -n 2 spec/services      # Put flags between paths
 ```
 
-Plur accepts flags before, between, and after file paths. You can repeat `--tag` for RSpec.
-Place options for the test runner after `--`.
+For RSpec, repeat `--tag` to match either tag. Put RSpec options after `--`.
 
 ```bash
-plur spec/models -n 4 spec/lib --tag integration --dry-run
 plur --tag fast --tag smoke -- --fail-fast
 ```
 
-Each `--tag` needs a value that does not start with `--`. For example, `plur --tag --dry-run`
-exits with an error before running any tests. Use `plur -- --tag=--foo` to pass a literal
-`--foo` tag directly to RSpec.
+Give each `--tag` a value. If a script has no tag to pass, omit the flag.
+To use a tag that starts with `--`, pass it directly to RSpec with `plur -- --tag=--foo`.
 
 Plur normalizes paths before finding and running tests. For example,
 `./spec/models/user_spec.rb` becomes `spec/models/user_spec.rb`.
@@ -128,6 +117,9 @@ those already configured. See
 # Watch for changes and re-run tests
 plur watch
 
+# Preview which tests a change would run
+plur watch find lib/calculator.rb
+
 # Install the watcher binary if needed
 plur watch install
 
@@ -179,8 +171,7 @@ Arguments are passed as-is and are not treated as test file patterns. Put Plur f
 
 ## Command Line Options
 
-Use `plur --help` to see the available commands and `plur help <command>` for command-specific
-options. For example, `plur help watch find` shows how to preview a file change.
+Run `plur --help` to list commands or `plur help <command>` for details.
 
 ### Common Test Options
 
