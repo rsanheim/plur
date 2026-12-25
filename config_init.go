@@ -5,16 +5,16 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/rsanheim/plur/internal/runner"
+	"github.com/rsanheim/plur/internal/config"
 )
 
 type ConfigInitCmd struct {
-	Force    bool   `help:"Overwrite existing config file" default:"false"`
-	Global   bool   `help:"Create global config in home directory" default:"false"`
-	Template string `help:"Template to use (simple, rails, minitest)" default:"simple"`
+	Force    bool   `ox:"Overwrite existing config file,key:config-init-force"`
+	Global   bool   `ox:"Create global config in home directory,key:config-init-global"`
+	Template string `ox:"Template to use (simple/rails/minitest),default:simple,key:config-init-template"`
 }
 
-func (c *ConfigInitCmd) Run() error {
+func (c *ConfigInitCmd) Exec() error {
 	var configPath string
 	var configContent string
 
@@ -74,7 +74,7 @@ cmd = ["bundle", "exec", "rspec"]
 name = "spec-files"
 source = "spec/**/*_spec.rb"
 jobs = ["rspec"]
-`, runner.DefaultWorkerCount)
+`, config.DefaultWorkerCount)
 
 const railsConfigTemplate = `# Plur configuration for Rails applications
 # See https://github.com/rsanheim/plur/blob/main/docs/configuration.md
@@ -106,4 +106,4 @@ cmd = ["bundle", "exec", "ruby", "-Itest"]
 name = "test-files"
 source = "test/**/*_test.rb"
 jobs = ["minitest"]
-`, runner.DefaultWorkerCount)
+`, config.DefaultWorkerCount)

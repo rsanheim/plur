@@ -3,193 +3,14 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
-	"reflect"
-	"strconv"
 	"testing"
 
-	"github.com/alecthomas/kong"
-	kongtoml "github.com/rsanheim/plur/internal/kongtoml"
-	"github.com/rsanheim/plur/internal/runner"
+	"github.com/rsanheim/plur/internal/config"
 	"github.com/rsanheim/plur/internal/watch"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/xo/ox"
 )
-
-func TestWorkerCountCLIDefaultMatchesRuntimeDefault(t *testing.T) {
-	field, ok := reflect.TypeFor[PlurCLI]().FieldByName("Workers")
-	require.True(t, ok)
-	assert.Equal(t, reflect.TypeFor[WorkerCount](), field.Type)
-	assert.Equal(t, strconv.Itoa(runner.DefaultWorkerCount), field.Tag.Get("default"))
-}
-
-func TestKongStartupInitializesConfigBeforeDispatch(t *testing.T) {
-	commands := [][]string{
-		{}, {"spec"}, {"watch"}, {"watch", "run"}, {"watch", "install"},
-		{"watch", "find", "spec/example_spec.rb"}, {"doctor"}, {"rails"},
-		{"rake"}, {"rails:init"}, {"config", "init"}, {"version"},
-	}
-	for _, args := range commands {
-		t.Run(fmt.Sprint(args), func(t *testing.T) {
-			home := filepath.Join(t.TempDir(), "plur")
-			t.Setenv("PLUR_HOME", home)
-			t.Setenv("PLUR_DEV_PROFILE", "")
-			var cli PlurCLI
-			parser, err := kong.New(&cli)
-			require.NoError(t, err)
-
-			ctx, err := parser.Parse(args)
-			require.NoError(t, err)
-			require.NotNil(t, ctx)
-			require.NotNil(t, cli.globalConfig)
-			require.NotNil(t, cli.runtimeConfig)
-			paths := cli.globalConfig.ConfigPaths
-			assert.Equal(t, home, paths.PlurHome)
-			for _, dir := range []string{paths.BinDir, paths.CacheDir, paths.RuntimeDir, paths.FormatterDir, paths.RubyLibDir} {
-				assert.DirExists(t, dir)
-			}
-			assert.Contains(t, cli.runtimeConfig.Jobs, "rspec")
-		})
-	}
-}
-
-func TestWorkerCountValidation(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		args []string
-		env  string
-	}{
-		{name: "rejects zero CLI value", args: []string{"--workers=0"}},
-		{name: "rejects negative CLI value", args: []string{"--workers=-1"}},
-		{name: "rejects zero environment value", env: "0"},
-		{name: "rejects negative environment value", env: "-1"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			clearWorkerEnv(t)
-			setTestEnv(t, "PARALLEL_TEST_PROCESSORS", tt.env, tt.env != "")
-
-			var parsed workerCountTestCLI
-			parser, err := kong.New(&parsed)
-			require.NoError(t, err)
-
-			_, err = parser.Parse(tt.args)
-			require.Error(t, err)
-			assert.Contains(t, err.Error(), "workers must be at least 1")
-		})
-	}
-}
-
-func TestWorkerCountValidationAcceptsPositiveValues(t *testing.T) {
-	for _, tt := range []struct {
-		name     string
-		args     []string
-		env      string
-		expected int
-	}{
-		{name: "uses CLI value", args: []string{"--workers=8"}, expected: 8},
-		{name: "uses environment value", env: "6", expected: 6},
-		{name: "uses default value", expected: runner.DefaultWorkerCount},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			clearWorkerEnv(t)
-			setTestEnv(t, "PARALLEL_TEST_PROCESSORS", tt.env, tt.env != "")
-
-			var parsed workerCountTestCLI
-			parser, err := kong.New(&parsed)
-			require.NoError(t, err)
-
-			_, err = parser.Parse(tt.args)
-			require.NoError(t, err)
-			assert.Equal(t, tt.expected, int(parsed.Workers))
-		})
-	}
-}
-
-func TestWorkerCountValidationRejectsConfigValue(t *testing.T) {
-	clearWorkerEnv(t)
-	configPath := filepath.Join(t.TempDir(), "plur.toml")
-	require.NoError(t, os.WriteFile(configPath, []byte("workers = 0\n"), 0644))
-
-	var parsed workerCountTestCLI
-	parser, err := kong.New(&parsed, kong.Configuration(kongtoml.Loader, configPath))
-	require.NoError(t, err)
-
-	_, err = parser.Parse(nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "workers must be at least 1")
-}
-
-// Precedence: CLI flag > PLUR_WORKERS > PARALLEL_TEST_PROCESSORS > config > default.
-
-func TestWorkerCountConfigAppliesWithoutEnv(t *testing.T) {
-	clearWorkerEnv(t)
-	assert.Equal(t, 8, parseWorkerCount(t, configWithWorkers(t, 8), nil))
-}
-
-func TestWorkerCountPlurWorkersOverridesConfig(t *testing.T) {
-	clearWorkerEnv(t)
-	setTestEnv(t, "PLUR_WORKERS", "4", true)
-	assert.Equal(t, 4, parseWorkerCount(t, configWithWorkers(t, 8), nil))
-}
-
-func TestWorkerCountParallelTestProcessorsOverridesConfig(t *testing.T) {
-	clearWorkerEnv(t)
-	setTestEnv(t, "PARALLEL_TEST_PROCESSORS", "4", true)
-	assert.Equal(t, 4, parseWorkerCount(t, configWithWorkers(t, 8), nil))
-}
-
-func TestWorkerCountPlurWorkersBeatsParallelTestProcessors(t *testing.T) {
-	clearWorkerEnv(t)
-	setTestEnv(t, "PLUR_WORKERS", "4", true)
-	setTestEnv(t, "PARALLEL_TEST_PROCESSORS", "9", true)
-	assert.Equal(t, 4, parseWorkerCount(t, configWithWorkers(t, 8), nil))
-}
-
-func TestWorkerCountCLIOverridesConfigAndEnv(t *testing.T) {
-	clearWorkerEnv(t)
-	setTestEnv(t, "PLUR_WORKERS", "4", true)
-	setTestEnv(t, "PARALLEL_TEST_PROCESSORS", "9", true)
-	assert.Equal(t, 2, parseWorkerCount(t, configWithWorkers(t, 8), []string{"--workers=2"}))
-}
-
-func clearWorkerEnv(t *testing.T) {
-	t.Helper()
-	setTestEnv(t, "PLUR_WORKERS", "", false)
-	setTestEnv(t, "PARALLEL_TEST_PROCESSORS", "", false)
-}
-
-func configWithWorkers(t *testing.T, workers int) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "plur.toml")
-	require.NoError(t, os.WriteFile(path, []byte(fmt.Sprintf("workers = %d\n", workers)), 0644))
-	return path
-}
-
-func parseWorkerCount(t *testing.T, configPath string, args []string) int {
-	t.Helper()
-	var parsed workerCountTestCLI
-	parser, err := kong.New(&parsed, kong.Configuration(kongtoml.Loader, configPath))
-	require.NoError(t, err)
-	_, err = parser.Parse(args)
-	require.NoError(t, err)
-	return int(parsed.Workers)
-}
-
-type workerCountTestCLI struct {
-	Workers WorkerCount `short:"n" help:"Number of parallel workers" env:"PLUR_WORKERS,PARALLEL_TEST_PROCESSORS" default:"4"`
-}
-
-func (cli *workerCountTestCLI) Validate() error {
-	return cli.Workers.Validate()
-}
-
-func setTestEnv(t *testing.T, key string, value string, present bool) {
-	t.Helper()
-	t.Setenv(key, value)
-	if !present {
-		require.NoError(t, os.Unsetenv(key))
-	}
-}
 
 func TestValidateUniqueWatchNames(t *testing.T) {
 	t.Run("allows unnamed and unique named watches", func(t *testing.T) {
@@ -214,78 +35,159 @@ func TestValidateUniqueWatchNames(t *testing.T) {
 	})
 }
 
-func TestRspecSplitFlagDefaultsOff(t *testing.T) {
-	setTestEnv(t, "PLUR_HOME", t.TempDir(), true)
-	setTestEnv(t, "PLUR_RSPEC_SPLIT", "", false)
-
-	var cli PlurCLI
-	parser, err := kong.New(&cli)
-	require.NoError(t, err)
-
-	_, err = parser.Parse([]string{"--dry-run"})
-	require.NoError(t, err)
-	assert.False(t, cli.Spec.RspecSplit, "default must be off")
-	assert.False(t, cli.globalConfig.RspecSplit, "default must propagate to GlobalConfig")
+func isolateCLI(t *testing.T) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("PLUR_HOME", t.TempDir())
+	t.Setenv("PLUR_CONFIG_FILE", "")
+	for _, key := range []string{"PLUR_WORKERS", "PARALLEL_TEST_PROCESSORS", "PLUR_RSPEC_SPLIT", "PLUR_DEBUG", "PLUR_DEV_PROFILE", "PLUR_COLOR", "PLUR_FORMATTER"} {
+		t.Setenv(key, "")
+		require.NoError(t, os.Unsetenv(key))
+	}
 }
 
-func TestRspecSplitFlagEnabledByCLI(t *testing.T) {
-	setTestEnv(t, "PLUR_HOME", t.TempDir(), true)
-	setTestEnv(t, "PLUR_RSPEC_SPLIT", "", false)
-
-	var cli PlurCLI
-	parser, err := kong.New(&cli)
-	require.NoError(t, err)
-
-	_, err = parser.Parse([]string{"--rspec-split", "--dry-run"})
-	require.NoError(t, err)
-	assert.True(t, cli.Spec.RspecSplit)
-	assert.True(t, cli.globalConfig.RspecSplit)
+func TestCommands(t *testing.T) {
+	for _, args := range [][]string{
+		{}, {"spec"}, {"doctor"}, {"rails"}, {"rake"}, {"rails:init"}, {"config", "init"}, {"self-update"},
+		{"watch"}, {"watch", "run"}, {"watch", "install"}, {"watch", "find", "example.rb"},
+	} {
+		t.Run(fmt.Sprint(args), func(t *testing.T) {
+			isolateCLI(t)
+			var p PlurCLI
+			c, err := p.parse(args)
+			require.NoError(t, err)
+			require.NotNil(t, c.Exec.Exec)
+			assert.Equal(t, args[:len(args)-len(c.Args)], c.Exec.Path())
+			assert.Equal(t, config.DefaultWorkerCount, p.globalConfig.WorkerCount)
+			assert.Equal(t, os.Getenv("PLUR_HOME"), p.globalConfig.ConfigPaths.PlurHome)
+			assert.DirExists(t, p.globalConfig.ConfigPaths.RuntimeDir)
+			assert.Contains(t, p.runtimeConfig.Jobs, "rspec")
+		})
+	}
 }
 
-func TestRspecSplitFlagEnabledByExplicitSpecCommand(t *testing.T) {
-	setTestEnv(t, "PLUR_HOME", t.TempDir(), true)
-	setTestEnv(t, "PLUR_RSPEC_SPLIT", "", false)
-
-	var cli PlurCLI
-	parser, err := kong.New(&cli)
-	require.NoError(t, err)
-
-	_, err = parser.Parse([]string{"spec", "--rspec-split", "--dry-run"})
-	require.NoError(t, err)
-	assert.True(t, cli.Spec.RspecSplit)
-	assert.True(t, cli.globalConfig.RspecSplit)
+func TestWorkers(t *testing.T) {
+	for _, tt := range []struct {
+		name, config, parallel, workers string
+		args                            []string
+		want                            config.WorkerCount
+	}{
+		{"default", "", "", "", nil, config.DefaultWorkerCount},
+		{"config", "6", "", "", nil, 6},
+		{"fallback", "6", "7", "", nil, 7},
+		{"env", "6", "7", "8", []string{"doctor"}, 8},
+		{"cli", "6", "7", "8", []string{"spec", "-n=3"}, 3},
+		{"serial", "", "", "", []string{"-n1"}, 1},
+		{"empty cli", "", "", "", []string{"--workers="}, 0},
+		{"invalid config", "0", "", "", nil, 0},
+		{"invalid env", "", "-2", "", nil, 0},
+		{"invalid cli", "", "", "", []string{"-n0"}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			isolateCLI(t)
+			if tt.config != "" {
+				require.NoError(t, os.WriteFile(".plur.toml", []byte("workers = "+tt.config), 0600))
+			}
+			if tt.parallel != "" {
+				t.Setenv("PARALLEL_TEST_PROCESSORS", tt.parallel)
+			}
+			if tt.workers != "" {
+				t.Setenv("PLUR_WORKERS", tt.workers)
+			}
+			var p PlurCLI
+			_, err := p.parse(tt.args)
+			if tt.want == 0 {
+				require.ErrorContains(t, err, "workers must be at least 1")
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, p.globalConfig.WorkerCount)
+		})
+	}
 }
 
-func TestRspecSplitFlagEnabledByEnv(t *testing.T) {
-	setTestEnv(t, "PLUR_HOME", t.TempDir(), true)
-	setTestEnv(t, "PLUR_RSPEC_SPLIT", "1", true)
-
-	var cli PlurCLI
-	parser, err := kong.New(&cli)
+func TestSpecFlags(t *testing.T) {
+	isolateCLI(t)
+	for _, args := range [][]string{
+		{"--dry-run", "--tag", "slow"}, {"spec", "--tag", "slow", "--dry-run"},
+		{"--tag", "slow", "spec", "--dry-run"},
+	} {
+		var p PlurCLI
+		_, err := p.parse(args)
+		require.NoError(t, err)
+		assert.True(t, p.DryRun)
+		assert.Equal(t, []string{"slow"}, p.Spec.Tags)
+		assert.False(t, p.globalConfig.RspecSplit)
+	}
+	var tags PlurCLI
+	_, err := tags.parse([]string{"--tag", "-n4", "--", "--tag", "--literal"})
 	require.NoError(t, err)
+	assert.Equal(t, []string{"-n4"}, tags.Spec.Tags)
+	assert.Equal(t, []string{"--tag", "--literal"}, tags.passthroughArgs)
 
-	_, err = parser.Parse([]string{"--dry-run"})
+	t.Setenv("PLUR_RSPEC_SPLIT", "1")
+	var p PlurCLI
+	c, err := p.parse([]string{"a.rb", "--tag", "foo,bar", "b.rb", "--tag", "baz", "--", "--dry-run", "-n4"})
 	require.NoError(t, err)
-	assert.True(t, cli.Spec.RspecSplit, "PLUR_RSPEC_SPLIT=1 should enable the flag")
-	assert.True(t, cli.globalConfig.RspecSplit)
+	assert.Equal(t, []string{"foo", "bar", "baz"}, p.Spec.Tags)
+	assert.Equal(t, []string{"a.rb", "b.rb"}, c.Args)
+	assert.Equal(t, []string{"--dry-run", "-n4"}, p.passthroughArgs)
+	assert.False(t, p.DryRun)
+	assert.True(t, p.globalConfig.RspecSplit)
 }
 
-func TestRspecSplitFlagHelpMarksExperimental(t *testing.T) {
-	_, rootHasRspecSplit := reflect.TypeFor[PlurCLI]().FieldByName("RspecSplit")
-	assert.False(t, rootHasRspecSplit, "RspecSplit should not be a root global flag")
-
-	field, ok := reflect.TypeFor[SpecCmd]().FieldByName("RspecSplit")
-	require.True(t, ok)
-	help := field.Tag.Get("help")
-	assert.Contains(t, help, "EXPERIMENTAL", "help text should mark the flag experimental")
-	assert.Equal(t, "rspec-split", field.Tag.Get("name"))
-	assert.Equal(t, "PLUR_RSPEC_SPLIT", field.Tag.Get("env"))
+func TestInvalidFlags(t *testing.T) {
+	isolateCLI(t)
+	for _, args := range [][]string{
+		{"--tag", "--dry-run"}, {"spec", "--tag", "fast", "--tag", "--dry-run"},
+		{"--exclude-pattern", "--dry-run"}, {"--use", "--dry-run"},
+		{"--tag", "--dryrun"}, {"spec", "--tag=--literal"}, {"--tag", "fast,--foo"},
+		{"--tag", "--auto"}, {"--tag", "--tag"}, {"--tag", "--no-first-is-1"}, {"--use", "-n"}, {"watch", "--ignore", "--timeout"},
+		{"--color", "purple"}, {"-f", "bad"},
+	} {
+		var p PlurCLI
+		_, err := p.parse(args)
+		require.ErrorIs(t, err, ox.ErrInvalidValue, args)
+	}
+	for _, args := range [][]string{
+		{"--tag"}, {"--tag", "slow", "doctor"}, {"watch", "--timeout", "1", "find", "a.rb"},
+		{"watch", "find"}, {"doctor", "--", "--seed"}, {"rails:init", "--", "--trace"},
+	} {
+		var p PlurCLI
+		_, err := p.parse(args)
+		require.Error(t, err, args)
+	}
 }
 
-func TestCommandSupportsPassthrough(t *testing.T) {
-	assert.True(t, commandSupportsPassthrough("spec <patterns>"))
-	assert.True(t, commandSupportsPassthrough("rails <args>"))
-	assert.True(t, commandSupportsPassthrough("rake <args>"))
-	assert.False(t, commandSupportsPassthrough("watch run"))
-	assert.False(t, commandSupportsPassthrough("doctor"))
+func TestSelfUpdateCheckFromConfig(t *testing.T) {
+	isolateCLI(t)
+	require.NoError(t, os.WriteFile(".plur.toml", []byte("[self-update]\ncheck = true"), 0600))
+	var p PlurCLI
+	c, err := p.parse([]string{"self-update"})
+	require.NoError(t, err)
+	require.Contains(t, c.Vars, "check")
+	value, err := c.Vars["check"].Get()
+	require.NoError(t, err)
+	assert.Equal(t, "true", value)
+}
+
+func TestProjectConfig(t *testing.T) {
+	isolateCLI(t)
+	require.NoError(t, os.Mkdir("project", 0700))
+	require.NoError(t, os.WriteFile("project/.plur.toml", []byte(`workers = 2
+[dry]
+run = true
+[spec]
+tag = ["$USER"]
+`), 0600))
+	require.NoError(t, os.WriteFile("project/extra", []byte("workers = 3"), 0600))
+	t.Setenv("PLUR_CONFIG_FILE", "extra")
+
+	var p PlurCLI
+	_, err := p.parse([]string{"-Cproject", "spec"})
+	require.NoError(t, err)
+	assert.True(t, p.DryRun)
+	assert.Equal(t, []string{"$USER"}, p.Spec.Tags)
+	assert.Equal(t, config.WorkerCount(3), p.Workers)
 }

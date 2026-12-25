@@ -25,7 +25,6 @@ const (
 	EnvTestEnvNumber      = "TEST_ENV_NUMBER"
 	EnvParallelTestGroups = "PARALLEL_TEST_GROUPS"
 	EnvSplit              = "PLUR_SPLIT"
-	DefaultWorkerCount    = 4
 )
 
 // Handles grouping files into worker assignments and building the commands to run.
@@ -137,10 +136,10 @@ func (r *Runner) groupFiles() ([]testruntime.FileGroup, map[string]splitChunk) {
 
 	var groups []testruntime.FileGroup
 	if len(runtimeData) > 0 {
-		groups = testruntime.GroupSpecFilesByRuntime(files, r.config.WorkerCount, runtimeData)
+		groups = testruntime.GroupSpecFilesByRuntime(files, int(r.config.WorkerCount), runtimeData)
 		logger.Logger.Debug("Using runtime-based grouped execution", "group_count", len(groups))
 	} else {
-		groups = testruntime.GroupSpecFilesBySize(files, r.config.WorkerCount)
+		groups = testruntime.GroupSpecFilesBySize(files, int(r.config.WorkerCount))
 		logger.Logger.Debug("Using size-based grouping (no runtime data available)")
 	}
 	return groups, chunks
@@ -150,7 +149,7 @@ func (r *Runner) groupFiles() ([]testruntime.FileGroup, map[string]splitChunk) {
 // workers. A user's -e/--example filter overrides RSpec exclusion filters, so
 // every chunk would run every match; such runs are not split.
 func (r *Runner) shouldSplit() bool {
-	if r.job.Framework.Name != "rspec" || r.config.WorkerCount <= 1 || !r.config.RspecSplit {
+	if r.job.Framework.Name != "rspec" || r.config.IsSerial() || !r.config.RspecSplit {
 		return false
 	}
 	for _, arg := range r.extraArgs {
@@ -184,7 +183,7 @@ func (r *Runner) splitFiles(fileRuntimes map[string]float64) ([]string, map[stri
 			continue
 		}
 
-		count := min(r.config.WorkerCount, int(math.Ceil(runtime/budget)))
+		count := min(int(r.config.WorkerCount), int(math.Ceil(runtime/budget)))
 		logger.Logger.Debug("rspec-split applied", "file", file, "chunks", count, "runtime", runtime, "budget", budget)
 		for index := range count {
 			target := fmt.Sprintf("%s (chunk %d of %d)", file, index, count)
@@ -269,10 +268,7 @@ func checkSplit(results []WorkerResult) error {
 // splitter threshold. Uses the historical sum of runtimes for the files in
 // this run, divided by worker count. Files without recorded runtime fall back
 // to a 1-second default to match the grouper's miss behavior.
-func perWorkerBudget(fileRuntimes map[string]float64, files []string, workerCount int) float64 {
-	if workerCount <= 0 {
-		return 0
-	}
+func perWorkerBudget(fileRuntimes map[string]float64, files []string, workerCount config.WorkerCount) float64 {
 	var total float64
 	for _, f := range files {
 		if rt, ok := fileRuntimes[f]; ok {
@@ -313,13 +309,13 @@ func (r *Runner) buildArgsPerWorkerCommands(ctx context.Context, args []string) 
 	}
 
 	commands := make([]*exec.Cmd, r.config.WorkerCount)
-	for i := range r.config.WorkerCount {
+	for i := range commands {
 		cmdArgs := make([]string, 0, len(r.job.Cmd)+len(args))
 		cmdArgs = append(cmdArgs, r.job.Cmd...)
 		cmdArgs = append(cmdArgs, args...)
 
 		cmd := exec.CommandContext(ctx, cmdArgs[0], cmdArgs[1:]...)
-		cmd.Env = r.buildEnv(i, r.config.WorkerCount)
+		cmd.Env = r.buildEnv(i, len(commands))
 		commands[i] = cmd
 	}
 

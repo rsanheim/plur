@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+* You can now put flags between test paths, as in `plur spec/models -n 2 spec/services`.
+  Help and version commands work even if your config file has errors.
+  [#291](https://github.com/rsanheim/plur/pull/291)
+* `plur -Cmyapp` now reads `myapp/.plur.toml`. Reloading `plur watch` keeps the same project
+  when you use a relative path with `-C`.
+* `plur watch` now rejects `--workers` and `--dry-run`. Use `plur watch find <file>` to preview
+  what a change would run.
+* In scripts, pass `--dry-run` on its own. **`--dry-run=` runs the tests.** Omit `--tag`
+  when its value is empty. Plur now rejects tag values that start with `--`.
+* Use decimal worker counts (`-n010` means 10) and `PLUR_DEBUG=true` instead of `PLUR_DEBUG=yes`.
+  In `--tag`, `--exclude-pattern` and `--ignore`, double each literal backslash.
+
 ## v0.84.0 - 2026-12-24
 
 * Run `plur self-update` to update a standalone installation on macOS or Linux.

@@ -5,22 +5,23 @@
 ### Running Tests
 
 ```bash
-# Run all specs with the default worker count
-plur
-
-# Explicit "spec" command (same as default)
-plur spec
-
-# Specify number of workers
-plur -n 4
-plur --workers 8
-
-# Dry run - see what would be executed
-plur --dry-run
-
-# Run from another directory (like git -C)
-plur -C path/to/project
+plur                                     # Run the full suite
+plur spec                                # Same as plur
+plur -n 4                                # Use four workers
+plur --workers 8                         # Use eight workers
+plur -C path/to/project                  # Run in another directory
+plur --dry-run                           # Preview the test plan
+plur spec/models -n 2 spec/services      # Put flags between paths
 ```
+
+For RSpec, repeat `--tag` to match either tag. Put RSpec options after `--`.
+
+```bash
+plur --tag fast --tag smoke -- --fail-fast
+```
+
+Give each `--tag` a value. If a script has no tag to pass, omit the flag.
+To use a tag that starts with `--`, pass it directly to RSpec with `plur -- --tag=--foo`.
 
 Plur normalizes paths before finding and running tests. For example,
 `./spec/models/user_spec.rb` becomes `spec/models/user_spec.rb`.
@@ -116,6 +117,9 @@ those already configured. See
 # Watch for changes and re-run tests
 plur watch
 
+# Preview which tests a change would run
+plur watch find lib/calculator.rb
+
 # Install the watcher binary if needed
 plur watch install
 
@@ -167,7 +171,9 @@ Arguments are passed as-is and are not treated as test file patterns. Put Plur f
 
 ## Command Line Options
 
-### Global Options
+Run `plur --help` to list commands or `plur help <command>` for details.
+
+### Common Test Options
 
 * `-n, --workers NUMBER` - Number of parallel workers (default: 4)
 * `--dry-run` - Show what would run without executing

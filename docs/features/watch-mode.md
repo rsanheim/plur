@@ -69,8 +69,8 @@ Or customize a single watch session with the repeatable `--ignore` flag:
 plur watch --ignore ".git/**" --ignore "node_modules/**" --ignore "vendor/**" --ignore ".bundle/**"
 ```
 
-Both `watch-ignore` and `--ignore` replace the default list. Include `.git/**` and
-`node_modules/**` to keep ignoring them.
+Custom patterns replace the defaults. Include `.git/**` and `node_modules/**` to keep
+ignoring them. If all patterns are empty, Plur uses the defaults.
 
 ## Platform Support
 
