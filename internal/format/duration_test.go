@@ -148,9 +148,6 @@ func TestFormatDuration(t *testing.T) {
 	}
 }
 
-// TestStripTrailingZeros removed - now using strconv.FormatFloat with 'g' format
-// which automatically handles trailing zero removal
-
 func TestPluralize(t *testing.T) {
 	testCases := []struct {
 		count    string
@@ -162,10 +159,7 @@ func TestPluralize(t *testing.T) {
 		{"0", "second", "0 seconds"},
 		{"1", "minute", "1 minute"},
 		{"2", "minute", "2 minutes"},
-		{"1.0", "second", "1.0 second"},
 		{"1.5", "second", "1.5 seconds"},
-		{"1", "process", "1 process"},
-		{"2", "process", "2 processes"},
 	}
 
 	for _, tc := range testCases {

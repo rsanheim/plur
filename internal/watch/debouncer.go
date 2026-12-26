@@ -10,14 +10,10 @@ type Debouncer struct {
 	delay   time.Duration
 	timer   *time.Timer
 	pending []string
-	seen    map[string]struct{}
 }
 
 func NewDebouncer(delay time.Duration) *Debouncer {
-	return &Debouncer{
-		delay: delay,
-		seen:  make(map[string]struct{}),
-	}
+	return &Debouncer{delay: delay}
 }
 
 // Debounce calls the function after the delay, resetting if called again
@@ -25,13 +21,8 @@ func (d *Debouncer) Debounce(files []string, fn func(TargetSet)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	for _, file := range files {
-		if _, exists := d.seen[file]; exists {
-			continue
-		}
-		d.seen[file] = struct{}{}
-		d.pending = append(d.pending, file)
-	}
+	// NewTargetSet drops repeats when the timer fires.
+	d.pending = append(d.pending, files...)
 
 	if d.timer != nil {
 		d.timer.Stop()
@@ -42,7 +33,6 @@ func (d *Debouncer) Debounce(files []string, fn func(TargetSet)) {
 
 		pending := NewTargetSet(d.pending...)
 		d.pending = nil
-		d.seen = make(map[string]struct{})
 
 		d.mu.Unlock()
 

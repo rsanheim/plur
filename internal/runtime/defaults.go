@@ -136,55 +136,41 @@ func buildResolvedJobs(userJobs map[string]framework.Job) (map[string]framework.
 	}
 
 	for jobName := range jobNames {
-		builtin, hasBuiltin := builtinDefaults.Defaults.Jobs[jobName]
-		user, hasUser := userJobs[jobName]
-
+		// A job missing from one side is the zero Job there, so the overlay
+		// covers builtin-only, user-only and overridden jobs alike.
+		resolvedJob := builtinDefaults.Defaults.Jobs[jobName]
+		user := userJobs[jobName]
 		inherit := InheritedFields{}
-		resolvedJob := framework.Job{}
-
-		// Start with builtin if present
-		if hasBuiltin {
-			resolvedJob = builtin
-			if !hasUser {
-				inherit.Cmd = len(builtin.Cmd) > 0
-				inherit.Env = len(builtin.Env) > 0
-				inherit.Framework = builtin.FrameworkName != ""
-				inherit.TargetPattern = builtin.TargetPattern != ""
-				inherit.ExcludePatterns = len(builtin.ExcludePatterns) > 0
-			}
-		}
 
 		// Overlay user fields, tracking inheritance at decision point
-		if hasUser {
-			if len(user.Cmd) > 0 {
-				resolvedJob.Cmd = user.Cmd
-			} else if len(resolvedJob.Cmd) > 0 {
-				inherit.Cmd = true
-			}
+		if len(user.Cmd) > 0 {
+			resolvedJob.Cmd = user.Cmd
+		} else if len(resolvedJob.Cmd) > 0 {
+			inherit.Cmd = true
+		}
 
-			if len(user.Env) > 0 {
-				resolvedJob.Env = user.Env
-			} else if len(resolvedJob.Env) > 0 {
-				inherit.Env = true
-			}
+		if len(user.Env) > 0 {
+			resolvedJob.Env = user.Env
+		} else if len(resolvedJob.Env) > 0 {
+			inherit.Env = true
+		}
 
-			if user.FrameworkName != "" {
-				resolvedJob.FrameworkName = user.FrameworkName
-			} else if resolvedJob.FrameworkName != "" {
-				inherit.Framework = true
-			}
+		if user.FrameworkName != "" {
+			resolvedJob.FrameworkName = user.FrameworkName
+		} else if resolvedJob.FrameworkName != "" {
+			inherit.Framework = true
+		}
 
-			if user.TargetPattern != "" {
-				resolvedJob.TargetPattern = user.TargetPattern
-			} else if resolvedJob.TargetPattern != "" {
-				inherit.TargetPattern = true
-			}
+		if user.TargetPattern != "" {
+			resolvedJob.TargetPattern = user.TargetPattern
+		} else if resolvedJob.TargetPattern != "" {
+			inherit.TargetPattern = true
+		}
 
-			if len(user.ExcludePatterns) > 0 {
-				resolvedJob.ExcludePatterns = user.ExcludePatterns
-			} else if len(resolvedJob.ExcludePatterns) > 0 {
-				inherit.ExcludePatterns = true
-			}
+		if len(user.ExcludePatterns) > 0 {
+			resolvedJob.ExcludePatterns = user.ExcludePatterns
+		} else if len(resolvedJob.ExcludePatterns) > 0 {
+			inherit.ExcludePatterns = true
 		}
 
 		resolvedJob.Name = jobName
@@ -209,16 +195,10 @@ func buildResolvedJobs(userJobs map[string]framework.Job) (map[string]framework.
 }
 
 func inferFrameworkFromPatterns(patterns []string) (string, error) {
-	if len(patterns) == 0 {
-		return "", nil
-	}
-
-	candidates := autodetectCandidates
 	counts := make(map[string]int)
-	union := make(map[string]struct{})
 
 	for _, pattern := range patterns {
-		matched, err := frameworksMatchingPattern(pattern, candidates)
+		matched, err := frameworksMatchingPattern(pattern, autodetectCandidates)
 		if err != nil {
 			return "", err
 		}
@@ -228,7 +208,6 @@ func inferFrameworkFromPatterns(patterns []string) (string, error) {
 
 		for name := range matched {
 			counts[name]++
-			union[name] = struct{}{}
 		}
 	}
 
@@ -243,8 +222,8 @@ func inferFrameworkFromPatterns(patterns []string) (string, error) {
 		return intersection[0], nil
 	}
 
-	if len(union) > 1 {
-		frameworks := slices.Sorted(maps.Keys(union))
+	if len(counts) > 1 {
+		frameworks := slices.Sorted(maps.Keys(counts))
 		return "", fmt.Errorf("explicit patterns match multiple frameworks (%s). Split the command or pass --use to select one", strings.Join(frameworks, ", "))
 	}
 

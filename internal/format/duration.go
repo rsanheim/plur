@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 )
 
 // FormatDuration formats a duration in seconds using RSpec's adaptive precision rules:
@@ -54,27 +53,12 @@ func formatSeconds(seconds float64, precision int) string {
 		return strconv.FormatFloat(rounded, 'f', 0, 64)
 	}
 
-	result := strconv.FormatFloat(rounded, 'g', -1, 64)
-
-	// Prevent scientific notation for whole numbers
-	if rounded == math.Trunc(rounded) && rounded >= 1 {
-		result = strconv.FormatFloat(rounded, 'f', 0, 64)
-	}
-
-	return result
+	return strconv.FormatFloat(rounded, 'g', -1, 64)
 }
 
 func pluralize(countStr string, word string) string {
-	isOne := countStr == "1" || countStr == "1.0"
-
-	if isOne {
+	if countStr == "1" {
 		return fmt.Sprintf("%s %s", countStr, word)
 	}
-
-	// Handle words ending in 's' (like "process")
-	if strings.HasSuffix(word, "s") {
-		return fmt.Sprintf("%s %ses", countStr, word)
-	}
-
 	return fmt.Sprintf("%s %ss", countStr, word)
 }

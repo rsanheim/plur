@@ -10,9 +10,9 @@ import (
 // TestCollector collects test notifications and builds the final test result
 type TestCollector struct {
 	tests             []types.TestCaseNotification
-	failures          []types.TestCaseNotification
-	pending           []types.TestCaseNotification
-	loadTime          time.Duration // from suite_started, else suite_finished
+	failureCount      int
+	pendingCount      int
+	loadTime          time.Duration // from suite_started
 	startedTestCount  int           // from suite_started; 0 when the framework doesn't report it
 	splitIDs          map[string]types.SplitIDs
 	suiteFinished     bool
@@ -28,9 +28,7 @@ const rawOutputBufferSize = 1024 * 8
 // NewTestCollector creates a new test collector
 func NewTestCollector() *TestCollector {
 	tc := &TestCollector{
-		tests:    make([]types.TestCaseNotification, 0, 100), // Pre-allocate for ~100 tests
-		failures: make([]types.TestCaseNotification, 0, 10),  // Pre-allocate for ~10 failures
-		pending:  make([]types.TestCaseNotification, 0, 10),  // Pre-allocate for ~10 pending
+		tests: make([]types.TestCaseNotification, 0, 100), // Pre-allocate for ~100 tests
 	}
 	// Pre-allocate string builder for typical output size (8KB)
 	tc.rawOutput.Grow(rawOutputBufferSize)
@@ -45,9 +43,9 @@ func (collector *TestCollector) AddNotification(n types.TestNotification) {
 			collector.tests = append(collector.tests, tc)
 			switch n.GetEvent() {
 			case types.TestFailed:
-				collector.failures = append(collector.failures, tc)
+				collector.failureCount++
 			case types.TestPending:
-				collector.pending = append(collector.pending, tc)
+				collector.pendingCount++
 			default:
 			}
 		}
@@ -61,10 +59,6 @@ func (collector *TestCollector) AddNotification(n types.TestNotification) {
 		if suite, ok := n.(types.SuiteNotification); ok {
 			collector.suiteFinished = true
 			collector.suiteCounts = suite
-			// suite_started's load time wins when it reported one
-			if collector.loadTime == 0 {
-				collector.loadTime = suite.LoadTime
-			}
 		}
 	case types.RawOutput, types.TestStdout:
 		// Handle special formatted notifications
@@ -87,9 +81,9 @@ func (collector *TestCollector) BuildResult() WorkerResult {
 		FileLoadTime:      collector.loadTime,
 		ExampleCount:      len(collector.tests),
 		AssertionCount:    0,
-		FailureCount:      len(collector.failures),
+		FailureCount:      collector.failureCount,
 		ErrorCount:        0,
-		PendingCount:      len(collector.pending),
+		PendingCount:      collector.pendingCount,
 		Tests:             collector.tests,
 		SplitIDs:          collector.splitIDs,
 		FormattedFailures: collector.formattedFailures,

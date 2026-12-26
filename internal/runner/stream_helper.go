@@ -10,9 +10,8 @@ import (
 	"github.com/rsanheim/plur/internal/types"
 )
 
-// ScannerBufferSize is the buffer size for scanning test output.
-// 256KB allows for large output lines while being memory-efficient.
-// Default bufio.Scanner is 64KB which can fail on large single lines.
+// ScannerBufferSize is the bufio.Reader buffer size for test output.
+// Lines longer than this still read whole; see streamTestOutput.
 const ScannerBufferSize = 256 * 1024
 
 // ANSI color codes

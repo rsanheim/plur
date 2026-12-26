@@ -503,9 +503,6 @@ func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutpu
 			}
 		case "stderr":
 			fmt.Fprintln(os.Stderr, msg.Content)
-		case "error":
-			// For JSON parse errors or other output
-			fmt.Fprintln(os.Stderr, msg.Content)
 		case "stdout":
 			// Raw stdout from tests (puts/pp output)
 			if traceOutput && msg.CurrentFile != "" {
