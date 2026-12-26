@@ -1,6 +1,3 @@
-[job.build]
-cmd = ["bin/rake", "install"]
-
 [job.rspec]
 cmd = ["bin/rspec"]
 

@@ -43,31 +43,3 @@ By default, results are saved under `tmp/bench/<host>/`:
 * `runs/<run-id>/<project>/result.json` - hyperfine data with plur/target/host metadata
 * `index.jsonl` - one trend row per hyperfine result element
 * `site/index.html` - static dashboard from `script/bench-report`
-
-## benchmark-memory
-
-Runs Go memory benchmarks for plur's critical output handling paths.
-
-### Usage
-
-```bash
-# Run all memory benchmarks
-./script/benchmark-memory
-
-# Filter to specific benchmarks
-./script/benchmark-memory Collector
-
-# Verbose output
-./script/benchmark-memory -v
-```
-
-### What it does
-
-1. Runs Go benchmarks with `-benchmem` flag
-2. Tests memory allocations in TestCollector, StreamHelper, and related code
-3. Provides guidance for before/after comparisons using `benchstat`
-
-### Requirements
-
-* Go toolchain
-* Optional: `benchstat` for comparing results (`go install golang.org/x/perf/cmd/benchstat@latest`)

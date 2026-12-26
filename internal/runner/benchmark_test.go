@@ -2,7 +2,6 @@ package runner
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -73,38 +72,6 @@ func BenchmarkTestCollectorWithTests(b *testing.B) {
 
 		// Build the final result
 		_ = collector.rawOutput.String()
-	}
-}
-
-// BenchmarkStreamHelperStderr simulates stderr string building in stream_helper.go
-func BenchmarkStreamHelperStderr(b *testing.B) {
-	for range b.N {
-		var stderrBuilder strings.Builder
-
-		// Simulate 50 stderr lines
-		for range 50 {
-			line := "STDERR: Warning: This is a typical stderr output line that might appear during test execution\n"
-			stderrBuilder.WriteString("STDERR: " + line + "\n")
-		}
-
-		// Force the string to be built
-		_ = stderrBuilder.String()
-	}
-}
-
-// BenchmarkStreamHelperStderrLarge tests with larger output volumes
-func BenchmarkStreamHelperStderrLarge(b *testing.B) {
-	for range b.N {
-		var stderrBuilder strings.Builder
-
-		// Simulate 500 stderr lines (large test suite with warnings)
-		for range 500 {
-			line := "STDERR: Warning: Deprecation warning or other verbose output that Rails apps tend to produce during test runs\n"
-			stderrBuilder.WriteString("STDERR: " + line + "\n")
-		}
-
-		// Force the string to be built
-		_ = stderrBuilder.String()
 	}
 }
 
