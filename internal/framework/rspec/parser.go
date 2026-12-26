@@ -148,7 +148,6 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 				FailureCount: msg.FailureCount,
 				ErrorCount:   msg.ErrorCount,
 				PendingCount: msg.PendingCount,
-				Duration:     time.Duration(msg.Duration * float64(time.Second)),
 			})
 
 			// Also handle formatted summary output if present
@@ -189,14 +188,11 @@ func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) typ
 		event = types.TestPending
 	}
 
-	notification := types.TestCaseNotification{
+	return types.TestCaseNotification{
 		Event:                 event,
 		TestID:                testID,
-		Description:           ex.Description,
 		FullDescription:       ex.FullDescription,
-		Location:              ex.Location,
 		FilePath:              strings.TrimPrefix(ex.FilePath, "./"),
-		AbsoluteFilePath:      ex.AbsoluteFilePath,
 		LineNumber:            ex.LineNumber,
 		LocationRerunArgument: ex.LocationRerunArgument,
 		ScopedID:              ex.ScopedID,
@@ -204,31 +200,15 @@ func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) typ
 		Duration:              time.Duration(ex.RunTime * float64(time.Second)),
 		FailureLine:           ex.FailureLine,
 	}
-
-	if msgType == "example_pending" {
-		notification.PendingMessage = ex.PendingMessage
-	}
-
-	return notification
 }
 
 // FormatFailuresList formats a list of failures with file:line references for re-running
 func (p *outputParser) FormatFailuresList(failures []types.TestCaseNotification) string {
-	if len(failures) == 0 {
-		return ""
-	}
-
-	// Convert to FailureDetail and use existing formatter
-	var details []FailureDetail
+	var sb strings.Builder
 	for _, failure := range failures {
-		details = append(details, FailureDetail{
-			Description: failure.FullDescription,
-			FilePath:    failure.FilePath,
-			LineNumber:  failure.LineNumber,
-		})
+		fmt.Fprintf(&sb, "rspec %s:%d # %s\n", failure.FilePath, failure.LineNumber, failure.FullDescription)
 	}
-
-	return FormatFailedExamples(details)
+	return sb.String()
 }
 
 // ColorizeSummary applies color to a summary based on success/failure state

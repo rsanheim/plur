@@ -16,9 +16,7 @@ func TestTestCollector_AddNotification(t *testing.T) {
 	passedTest := types.TestCaseNotification{
 		Event:           types.TestPassed,
 		TestID:          "test-1",
-		Description:     "should pass",
 		FullDescription: "Test should pass",
-		Location:        "spec/example_spec.rb:10",
 		FilePath:        "spec/example_spec.rb",
 		LineNumber:      10,
 		Duration:        100 * time.Millisecond,
@@ -29,9 +27,7 @@ func TestTestCollector_AddNotification(t *testing.T) {
 	failedTest := types.TestCaseNotification{
 		Event:           types.TestFailed,
 		TestID:          "test-2",
-		Description:     "should fail",
 		FullDescription: "Test should fail",
-		Location:        "spec/example_spec.rb:20",
 		FilePath:        "spec/example_spec.rb",
 		LineNumber:      20,
 		Duration:        50 * time.Millisecond,
@@ -42,12 +38,9 @@ func TestTestCollector_AddNotification(t *testing.T) {
 	pendingTest := types.TestCaseNotification{
 		Event:           types.TestPending,
 		TestID:          "test-3",
-		Description:     "should be pending",
 		FullDescription: "Test should be pending",
-		Location:        "spec/example_spec.rb:30",
 		FilePath:        "spec/example_spec.rb",
 		LineNumber:      30,
-		PendingMessage:  "Not yet implemented",
 	}
 	collector.AddNotification(pendingTest)
 
@@ -58,7 +51,6 @@ func TestTestCollector_AddNotification(t *testing.T) {
 		FailureCount: 1,
 		PendingCount: 1,
 		LoadTime:     200 * time.Millisecond,
-		Duration:     1 * time.Second,
 	}
 	collector.AddNotification(suiteFinished)
 
@@ -194,7 +186,6 @@ func TestTestCollector_SuiteStartedPreservesLoadTime(t *testing.T) {
 		TestCount:    2,
 		FailureCount: 0,
 		PendingCount: 0,
-		Duration:     2 * time.Second,
 		// Note: No LoadTime here, or a different value
 	})
 

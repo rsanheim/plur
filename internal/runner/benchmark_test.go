@@ -47,7 +47,6 @@ func BenchmarkTestCollectorWithTests(b *testing.B) {
 			case 0:
 				collector.AddNotification(types.TestCaseNotification{
 					Event:           types.TestPassed,
-					Description:     "test passes",
 					FullDescription: "Test case passes correctly",
 					FilePath:        "/path/to/test_spec.rb",
 					LineNumber:      j + 1,
@@ -55,7 +54,6 @@ func BenchmarkTestCollectorWithTests(b *testing.B) {
 			case 1:
 				collector.AddNotification(types.TestCaseNotification{
 					Event:           types.TestFailed,
-					Description:     "test fails",
 					FullDescription: "Test case fails with error",
 					FilePath:        "/path/to/test_spec.rb",
 					LineNumber:      j + 1,
@@ -63,7 +61,6 @@ func BenchmarkTestCollectorWithTests(b *testing.B) {
 			default:
 				collector.AddNotification(types.TestCaseNotification{
 					Event:           types.TestPending,
-					Description:     "test pending",
 					FullDescription: "Test case is pending",
 					FilePath:        "/path/to/test_spec.rb",
 					LineNumber:      j + 1,
@@ -117,7 +114,6 @@ func BenchmarkTestCollectorSlices(b *testing.B) {
 		for j := range 100 {
 			collector.AddNotification(types.TestCaseNotification{
 				Event:           types.TestPassed,
-				Description:     "test passes",
 				FullDescription: "Test case passes correctly",
 				FilePath:        "/path/to/test_spec.rb",
 				LineNumber:      j + 1,
@@ -205,7 +201,6 @@ func generateTestNotifications(count int, failureRate float64) []types.TestCaseN
 		notifications = append(notifications, types.TestCaseNotification{
 			Event:           event,
 			TestID:          fmt.Sprintf("test_%d", i),
-			Description:     fmt.Sprintf("test case %d", i),
 			FullDescription: fmt.Sprintf("Model test case %d should pass", i),
 			FilePath:        fmt.Sprintf("spec/models/model_%d_spec.rb", i/10),
 			LineNumber:      i + 10,

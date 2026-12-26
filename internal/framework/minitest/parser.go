@@ -121,10 +121,9 @@ func testNotification(row streamRow) types.TestCaseNotification {
 		event = types.TestFailed
 	}
 
-	notification := types.TestCaseNotification{
+	return types.TestCaseNotification{
 		Event:           event,
 		TestID:          row.ID,
-		Description:     row.ID,
 		FullDescription: row.ID,
 		FilePath:        row.FilePath,
 		LineNumber:      row.LineNumber,
@@ -132,10 +131,6 @@ func testNotification(row streamRow) types.TestCaseNotification {
 		Duration:        time.Duration(row.RunTime * float64(time.Second)),
 		FailureLine:     row.FailureLine,
 	}
-	if row.FilePath != "" {
-		notification.Location = fmt.Sprintf("%s:%d", row.FilePath, row.LineNumber)
-	}
-	return notification
 }
 
 // Converts a TestNotification to a progress type (just a string for now) for streaming to output
