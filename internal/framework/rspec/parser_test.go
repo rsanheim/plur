@@ -53,7 +53,7 @@ func TestOutputParser_ParseLine_NonJsonLineIsUnconsumedWithoutNotifications(t *t
 
 func TestOutputParser_ParseLine_GroupStartedTracksCurrentFileWithoutNotification(t *testing.T) {
 	parser := &outputParser{}
-	line := `PLUR_JSON:{"type":"group_started","group":{"description":"Calculator","file_path":"./spec/calculator_spec.rb","line_number":3}}`
+	line := `PLUR_JSON:{"type":"group_started","group":{"file_path":"./spec/calculator_spec.rb"}}`
 
 	notifications, consumed := parser.ParseLine(line)
 
@@ -66,9 +66,9 @@ func TestOutputParser_ParseLine_ExamplePassedCarriesIdentityFields(t *testing.T)
 	parser := &outputParser{}
 	line := `PLUR_JSON:{"type":"example_passed","example":{` +
 		`"id":"./spec/calc_spec.rb[1:1]",` +
-		`"description":"adds","full_description":"Calculator adds",` +
+		`"full_description":"Calculator adds",` +
 		`"location":"./spec/calc_spec.rb:10","file_path":"./spec/calc_spec.rb",` +
-		`"absolute_file_path":"/repo/spec/calc_spec.rb","line_number":10,` +
+		`"line_number":10,` +
 		`"location_rerun_argument":"./spec/calc_spec.rb:10","scoped_id":"1:1",` +
 		`"status":"passed","run_time":0.25}}`
 
@@ -81,7 +81,6 @@ func TestOutputParser_ParseLine_ExamplePassedCarriesIdentityFields(t *testing.T)
 	require.True(t, ok)
 	assert.Equal(t, "./spec/calc_spec.rb[1:1]", tc.TestID, "TestID should be RSpec example.id when present")
 	assert.Equal(t, "spec/calc_spec.rb", tc.FilePath, "leading ./ must be stripped")
-	assert.Equal(t, "/repo/spec/calc_spec.rb", tc.AbsoluteFilePath)
 	assert.Equal(t, "./spec/calc_spec.rb:10", tc.LocationRerunArgument)
 	assert.Equal(t, "1:1", tc.ScopedID)
 	assert.Equal(t, 10, tc.LineNumber)
@@ -91,7 +90,7 @@ func TestOutputParser_ParseLine_ExamplePassedCarriesIdentityFields(t *testing.T)
 func TestOutputParser_ParseLine_ExamplePassedFallsBackToLocationWhenNoID(t *testing.T) {
 	parser := &outputParser{}
 	line := `PLUR_JSON:{"type":"example_passed","example":{` +
-		`"description":"legacy","full_description":"legacy",` +
+		`"full_description":"legacy",` +
 		`"location":"./spec/legacy_spec.rb:7","file_path":"./spec/legacy_spec.rb",` +
 		`"line_number":7,"status":"passed","run_time":0.1}}`
 

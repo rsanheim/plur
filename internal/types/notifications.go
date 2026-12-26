@@ -24,9 +24,7 @@ type TestNotification interface {
 type TestCaseNotification struct {
 	Event           TestEvent
 	TestID          string // RSpec canonical example.id when available; otherwise location-derived
-	Description     string
 	FullDescription string
-	Location        string // e.g. "./spec/foo_spec.rb:42"
 	FilePath        string // project-relative path (no "./" prefix)
 	LineNumber      int
 	Status          string // Original status from framework
@@ -34,12 +32,8 @@ type TestCaseNotification struct {
 	FailureLine     string // Framework-formatted identity for live failure output
 
 	// RSpec-specific identifiers (empty for other frameworks)
-	AbsoluteFilePath      string // file_path metadata.absolute_file_path
 	LocationRerunArgument string // file:line argument RSpec recommends for re-running
 	ScopedID              string // RSpec metadata[:scoped_id]
-
-	// Only populated for pending tests
-	PendingMessage string
 }
 
 func (n TestCaseNotification) GetEvent() TestEvent { return n.Event }
@@ -53,7 +47,6 @@ type SuiteNotification struct {
 	ErrorCount     int
 	PendingCount   int
 	LoadTime       time.Duration
-	Duration       time.Duration
 	SplitIDs       map[string]SplitIDs // RSpec only: ids loaded per --rspec-split file, from suite start
 }
 
