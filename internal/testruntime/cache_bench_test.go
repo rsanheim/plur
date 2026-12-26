@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/rsanheim/plur/internal/buildinfo"
-	"github.com/rsanheim/plur/internal/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -44,7 +43,7 @@ func TestCacheLoadBudget(t *testing.T) {
 	}
 
 	budgetMS := 30.0
-	if testutil.IsCI() {
+	if os.Getenv("CI") != "" {
 		budgetMS = 45.0
 	}
 	if v, ok := os.LookupEnv("PLUR_CACHE_LOAD_BUDGET_MS"); ok {
