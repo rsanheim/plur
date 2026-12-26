@@ -17,8 +17,8 @@ func (p *PlurCLI) watchFind(args []string) error {
 
 	if len(planner.Watches) == 0 {
 		fmt.Println("No watch mappings configured.")
-		fmt.Println("Either add job/watch configuration to .plur.toml or ensure your project structure")
-		fmt.Println("matches a supported framework (Ruby with Gemfile, Go with go.mod).")
+		fmt.Println("Either add job/watch configuration to .plur.toml or ensure your project has test files")
+		fmt.Println("plur can detect (spec/**/*_spec.rb, test/**/*_test.rb, or **/*_test.go).")
 		return nil
 	}
 
