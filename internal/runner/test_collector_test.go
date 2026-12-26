@@ -71,8 +71,8 @@ func TestTestCollector_AddNotification(t *testing.T) {
 
 	// Verify collector state
 	assert.Len(t, collector.tests, 3)
-	assert.Len(t, collector.failures, 1)
-	assert.Len(t, collector.pending, 1)
+	assert.Equal(t, 1, collector.failureCount)
+	assert.Equal(t, 1, collector.pendingCount)
 	assert.True(t, collector.suiteFinished)
 	assert.Equal(t, "Some test output\n", collector.rawOutput.String())
 }
@@ -98,8 +98,11 @@ func TestTestCollector_BuildResult(t *testing.T) {
 
 	// Add suite info
 	collector.AddNotification(types.SuiteNotification{
+		Event:    types.SuiteStarted,
+		LoadTime: 100 * time.Millisecond,
+	})
+	collector.AddNotification(types.SuiteNotification{
 		Event:          types.SuiteFinished,
-		LoadTime:       100 * time.Millisecond,
 		TestCount:      2,
 		AssertionCount: 5,
 		FailureCount:   1,
