@@ -139,13 +139,8 @@ func (cli *PlurCLI) reload(manager *watch.WatcherManager) error {
 			return err
 		}
 	}
-	env := os.Environ()
-	err = syscall.Exec(execPath, args, env)
-	if err != nil {
-		return fmt.Errorf("failed to exec new process: %w", err)
-	}
-	os.Exit(1)
-	return nil
+	// Exec replaces this process, so it returns only when it fails.
+	return fmt.Errorf("failed to exec new process: %w", syscall.Exec(execPath, args, os.Environ()))
 }
 
 func printWatchInfo(watchDirs []string) {
@@ -175,11 +170,7 @@ func (cli *PlurCLI) runWatch() error {
 	}
 	runtime.LogInheritedFields(selected.Name, selected.Inherited)
 
-	if len(planner.Watches) > 0 {
-		logger.Logger.Info("Watch configuration loaded", "job", selected.Job.Name, "watch_mappings", len(planner.Watches))
-	} else {
-		logger.Logger.Info("No watch mappings configured, file changes will not trigger tests")
-	}
+	logger.Logger.Info("Watch configuration loaded", "job", selected.Job.Name, "watch_mappings", len(planner.Watches))
 
 	debounceDelay := time.Duration(runCmd.Debounce) * time.Millisecond
 	logger.Logger.Debug("Debounce delay", "ms", runCmd.Debounce)
