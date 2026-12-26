@@ -12,8 +12,8 @@ import (
 //go:embed formatter.rb
 var jsonRowsFormatterCode string
 
-// GetFormatterPath returns the path to the JSON rows formatter,
-// creating it in the cache directory if it doesn't exist
+// GetFormatterPath returns the path to the JSON rows formatter, writing it
+// under formattersPath when it is missing or out of date
 func GetFormatterPath(formattersPath string) (string, error) {
 	formatterPath := filepath.Join(formattersPath, "json_rows_formatter.rb")
 
