@@ -1,6 +1,5 @@
 source "https://rubygems.org"
 
-gem "appraisal2", require: false
 gem "backspin", "~> 0.15.1", require: false
 gem "benchmark"
 gem "minitest", require: false
