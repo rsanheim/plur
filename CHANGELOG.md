@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Remove the `--rspec-trace` flag.
+
 ## v0.84.0 - 2026-12-24
 
 * Run `plur self-update` to update a standalone installation on macOS or Linux.
