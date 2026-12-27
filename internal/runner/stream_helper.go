@@ -88,9 +88,8 @@ func streamTestOutput(
 				if notification.GetEvent() == types.TestStdout {
 					if out, ok := notification.(types.OutputNotification); ok {
 						outputChan <- OutputMessage{
-							Type:        "stdout",
-							Content:     out.Content,
-							CurrentFile: parser.CurrentFile(),
+							Type:    "stdout",
+							Content: out.Content,
 						}
 					}
 				}
@@ -103,9 +102,8 @@ func streamTestOutput(
 			// duplicate lines that already streamed.
 			if !consumed {
 				outputChan <- OutputMessage{
-					Type:        "stdout",
-					Content:     line,
-					CurrentFile: parser.CurrentFile(),
+					Type:    "stdout",
+					Content: line,
 				}
 			}
 

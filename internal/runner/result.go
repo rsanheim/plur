@@ -38,9 +38,8 @@ type WorkerResult struct {
 
 // OutputMessage is a message from workers for output aggregation
 type OutputMessage struct {
-	Type        string // "dot", "failure", "pending", "error_progress", "stderr", "stdout"
-	Content     string
-	CurrentFile string // Source file path (for rspec-trace mode, may be empty)
+	Type    string // "dot", "failure", "pending", "error_progress", "stderr", "stdout"
+	Content string
 }
 
 // TestSummary represents the aggregated summary of all test results
