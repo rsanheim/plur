@@ -14,6 +14,11 @@
 * Use decimal worker counts (`-n010` means 10) and `PLUR_DEBUG=true` instead of `PLUR_DEBUG=yes`.
   In `--tag`, `--exclude-pattern` and `--ignore`, double each literal backslash.
 
+## v0.84.1 - 2026-12-27
+
+* Remove the `--rspec-trace` flag.
+  [#304](https://github.com/rsanheim/plur/pull/304)
+
 ## v0.84.0 - 2026-12-24
 
 * Run `plur self-update` to update a standalone installation on macOS or Linux.

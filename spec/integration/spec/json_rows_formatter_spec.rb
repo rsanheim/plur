@@ -127,43 +127,6 @@ RSpec.describe Plur::JsonRowsFormatter do
     end
   end
 
-  describe "#example_group_started" do
-    it "uses metadata[:line_number] when available" do
-      group = double("group",
-        description: "MyClass",
-        file_path: "./spec/my_class_spec.rb",
-        location: "./spec/my_class_spec.rb:5",
-        metadata: {line_number: 7})
-      notification = double("notification", group: group)
-
-      formatter.example_group_started(notification)
-
-      messages = json_messages
-      expect(messages.size).to eq(1)
-      expect(messages[0]).to eq({
-        "type" => "group_started",
-        "group" => {
-          "description" => "MyClass",
-          "file_path" => "./spec/my_class_spec.rb",
-          "line_number" => 7
-        }
-      })
-    end
-
-    it "falls back to location-derived line when metadata is absent" do
-      group = double("group",
-        description: "MyClass",
-        file_path: "./spec/my_class_spec.rb",
-        location: "./spec/my_class_spec.rb:5")
-      notification = double("notification", group: group)
-
-      formatter.example_group_started(notification)
-
-      messages = json_messages
-      expect(messages[0]["group"]["line_number"]).to eq(5)
-    end
-  end
-
   describe "#seed" do
     it "outputs a seed message" do
       notification = double("notification", seed: 12345)

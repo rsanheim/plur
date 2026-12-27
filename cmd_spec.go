@@ -65,8 +65,6 @@ func (p *PlurCLI) runSpec(patterns []string) error {
 		}
 	}
 
-	cfg.RspecTrace = spec.RspecTrace
-
 	extraArgs := buildTagArgs(spec.Tags)
 	extraArgs = append(extraArgs, p.passthroughArgs...)
 

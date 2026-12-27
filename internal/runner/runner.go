@@ -366,7 +366,7 @@ func (r *Runner) executeWorkers(commands []*exec.Cmd) ([]WorkerResult, time.Dura
 
 	var outputWg sync.WaitGroup
 	outputWg.Go(func() {
-		outputAggregator(outputChan, progress, r.config.ColorOutput, r.config.RspecTrace)
+		outputAggregator(outputChan, progress, r.config.ColorOutput)
 	})
 
 	var wg sync.WaitGroup
@@ -461,7 +461,7 @@ func GetTestEnvNumber(workerIndex int, config *config.GlobalConfig) string {
 
 // outputAggregator handles all output from workers to avoid lock contention.
 // Summary mode prints failure identities instead of progress markers.
-func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutput bool, traceOutput bool) {
+func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutput bool) {
 	for msg := range outputChan {
 		switch msg.Type {
 		case "dot", "failure", "pending", "error_progress":
@@ -504,14 +504,7 @@ func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutpu
 			fmt.Fprintln(os.Stderr, msg.Content)
 		case "stdout":
 			// Raw stdout from tests (puts/pp output)
-			if traceOutput && msg.CurrentFile != "" {
-				fmt.Fprintf(os.Stdout, "\n[%s]: %s", msg.CurrentFile, msg.Content)
-				if !progress {
-					fmt.Fprintln(os.Stdout)
-				}
-			} else {
-				fmt.Fprintln(os.Stdout, msg.Content)
-			}
+			fmt.Fprintln(os.Stdout, msg.Content)
 		}
 	}
 }
