@@ -51,17 +51,6 @@ func TestOutputParser_ParseLine_NonJsonLineIsUnconsumedWithoutNotifications(t *t
 	assert.Empty(t, notifications)
 }
 
-func TestOutputParser_ParseLine_GroupStartedTracksCurrentFileWithoutNotification(t *testing.T) {
-	parser := &outputParser{}
-	line := `PLUR_JSON:{"type":"group_started","group":{"file_path":"./spec/calculator_spec.rb"}}`
-
-	notifications, consumed := parser.ParseLine(line)
-
-	require.True(t, consumed)
-	assert.Empty(t, notifications)
-	assert.Equal(t, "spec/calculator_spec.rb", parser.CurrentFile())
-}
-
 func TestOutputParser_ParseLine_ExamplePassedCarriesIdentityFields(t *testing.T) {
 	parser := &outputParser{}
 	line := `PLUR_JSON:{"type":"example_passed","example":{` +

@@ -40,7 +40,6 @@ module Plur
       :example_failed,
       :example_passed,
       :example_pending,
-      :example_group_started,
       :message,
       :dump_failures,
       :dump_pending,
@@ -60,15 +59,6 @@ module Plur
         end
       end
       output_row(type: :load_summary, summary: summary)
-    end
-
-    def example_group_started(notification)
-      output_row(
-        type: :group_started,
-        group: {
-          file_path: notification.group.file_path
-        }
-      )
     end
 
     def example_passed(notification)

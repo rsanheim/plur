@@ -127,6 +127,25 @@ RSpec.describe "Formatter" do
       expect(marker_lines(result.out)).to be_empty
       expect(result.out).to include("\e[31mFailure/Error:")
     end
+
+    it "keeps live rerun commands on their own line after puts and print output" do
+      Dir.mktmpdir("formatter-live-failures-", ROOT_PATH.join("tmp")) do |tmpdir|
+        File.write(File.join(tmpdir, "output_spec.rb"), <<~SPEC)
+          RSpec.describe "Output" do
+            it("puts") { puts "line"; raise "boom" }
+            it("print") { print "partial"; raise "boom" }
+          end
+        SPEC
+
+        result = chdir(tmpdir) { run_plur_allowing_errors("-f", "summary", "--color=never", "output_spec.rb") }
+
+        live = result.out.partition("Failures:").first
+        expect(live).to match(%r{^line\nrspec \./output_spec\.rb:2 # Output puts$})
+        expect(live).to match(%r{^partial\nrspec \./output_spec\.rb:3 # Output print$})
+        expect(result.out).not_to include("PLUR_JSON:")
+        expect(result.exit_status).to eq(1)
+      end
+    end
   end
 
   context "configuration" do

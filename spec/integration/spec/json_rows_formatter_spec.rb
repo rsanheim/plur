@@ -117,24 +117,6 @@ RSpec.describe Plur::JsonRowsFormatter do
     end
   end
 
-  describe "#example_group_started" do
-    it "outputs the group's file path" do
-      group = double("group", file_path: "./spec/my_class_spec.rb")
-      notification = double("notification", group: group)
-
-      formatter.example_group_started(notification)
-
-      messages = json_messages
-      expect(messages.size).to eq(1)
-      expect(messages[0]).to eq({
-        "type" => "group_started",
-        "group" => {
-          "file_path" => "./spec/my_class_spec.rb"
-        }
-      })
-    end
-  end
-
   describe "#dump_failures" do
     # We are using real rspec objects as much as possible to try and catch any regressions
     # in in between rspec versions.
