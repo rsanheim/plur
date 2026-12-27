@@ -16,8 +16,6 @@ import (
 
 type suiteCountParser struct{}
 
-func (p *suiteCountParser) CurrentFile() string { return "" }
-
 func (p *suiteCountParser) NotificationToProgress(_ types.TestNotification) (string, bool) {
 	return "", false
 }
