@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.84.1 - 2026-12-27
+
 * Remove the `--rspec-trace` flag.
   [#304](https://github.com/rsanheim/plur/pull/304)
 
