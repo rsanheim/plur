@@ -1,6 +1,20 @@
 require "spec_helper"
 
 RSpec.describe "help output" do
+  it "suggests a matching flag for a misspelled long option" do
+    result = run_plur_allowing_errors("--dry-rn")
+
+    expect(result.exit_status).to eq(80)
+    expect(result.err).to include("--dry-rn", "Did you mean this?", "--dry-run")
+  end
+
+  it "suggests a matching config subcommand" do
+    result = run_plur_allowing_errors("config", "ini")
+
+    expect(result.exit_status).to eq(80)
+    expect(result.err).to include('unknown command "ini"', "Did you mean this?", "init")
+  end
+
   it "leads top-level help with commandless usage and examples" do
     result = run_plur("--help")
 
@@ -57,7 +71,7 @@ RSpec.describe "help output" do
     expect(result.out).to match(/Daily commands:.*?run .*?find .*?Advanced and setup commands:.*?install /m)
     expect(result.out).to include("--timeout", "--debounce")
     expect(result.out).to include("--ignore")
-    expect(result.out).to include("Patterns to ignore from watch events")
+    expect(result.out).to match(/Patterns to ignore from watch events \(repeatable\)$/)
     expect(result.out).not_to match(/^\s+--dry-run\s/m)
     expect(result.out).not_to include("--json")
     expect(result.out).not_to include("--first-is-1")
@@ -100,6 +114,8 @@ RSpec.describe "help output" do
     expect(result).to be_success
     expect(result.out).to include("--dry-run")
     expect(result.out).to include("--workers")
+    expect(result.out).to match(/Filter RSpec by tag \(repeatable\)$/)
+    expect(result.out).to match(/Exclude test files matching glob \(repeatable\)$/)
     expect(result.out).not_to include("--json")
     expect(result.out).to include("--rspec-split")
   end

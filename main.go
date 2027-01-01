@@ -50,8 +50,8 @@ type RunFlags struct {
 }
 
 type SpecFlags struct {
-	Tags            []string `ox:"Filter RSpec by tag (repeatable),name:tag,local,key:spec-tag"`
-	ExcludePatterns []string `ox:"Exclude test files matching glob (repeatable),name:exclude-pattern,local,key:spec-exclude-pattern"`
+	Tags            []string `ox:"Filter RSpec by tag,name:tag,local,key:spec-tag"`
+	ExcludePatterns []string `ox:"Exclude test files matching glob,name:exclude-pattern,local,key:spec-exclude-pattern"`
 	Auto            bool     `ox:"Run bundle install before tests,local,key:spec-auto"`
 	RspecSplit      bool     `ox:"EXPERIMENTAL: split long-running RSpec files across workers,local,key:spec-rspec-split,env:PLUR_RSPEC_SPLIT"`
 }

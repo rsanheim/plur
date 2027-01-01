@@ -85,7 +85,8 @@ func rejectFlagValues(root *ox.Command, flags []*ox.Flag) func(any) error {
 // ErrorMessage preserves Plur's usage status and actionable hints.
 func ErrorMessage(err error) (string, int) {
 	const usage = 80
-	if fe, ok := errors.AsType[*ox.FlagError](err); ok {
+	fe, isFlag := errors.AsType[*ox.FlagError](err)
+	if isFlag {
 		switch {
 		case fe.Arg == "--no-color":
 			return "--no-color is no longer supported; use --color=never", usage
@@ -94,9 +95,11 @@ func ErrorMessage(err error) (string, int) {
 		case fe.Kind == ox.ErrMissingArgument && fe.Flag.Name == "change-dir":
 			return fe.Arg + " flag requires a directory argument", 1
 		}
-		return err.Error(), usage
 	}
-	if errors.Is(err, ox.ErrInvalidArgCount) || errors.Is(err, ox.ErrMissingArgument) || errors.Is(err, ox.ErrUnknownCommand) {
+	if isFlag || errors.Is(err, ox.ErrInvalidArgCount) || errors.Is(err, ox.ErrMissingArgument) || errors.Is(err, ox.ErrUnknownCommand) {
+		if details, ok := err.(interface{ ErrorDetails() string }); ok {
+			return strings.TrimRight(err.Error()+details.ErrorDetails(), "\n"), usage
+		}
 		return err.Error(), usage
 	}
 	return err.Error(), 1

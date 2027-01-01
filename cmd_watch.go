@@ -45,7 +45,7 @@ func (patterns IgnorePatterns) Globs() ([]string, error) {
 }
 
 type WatchFlags struct {
-	Ignore IgnorePatterns `ox:"Patterns to ignore from watch events (repeatable),key:watch-ignore"`
+	Ignore IgnorePatterns `ox:"Patterns to ignore from watch events,key:watch-ignore"`
 	Run    struct {
 		Timeout  int `ox:"Exit after this many seconds,local,key:watch-run-timeout"`
 		Debounce int `ox:"Debounce delay in milliseconds,default:30,local,key:watch-run-debounce"`
