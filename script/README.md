@@ -1,5 +1,24 @@
 # Setup Scripts
 
+## build-marmot
+
+Builds an experimental Plur binary with [Marmot](https://github.com/Gaurav-Gosain/marmot),
+from the same source and Go module as the standard build.
+
+```bash
+script/build-marmot
+script/build-marmot dev
+```
+
+Have Go and Marmot v0.2.0 or newer on `PATH`. The default release build writes
+`tmp/marmot/plur-release` and keeps file and line tracebacks. The dev build
+writes `tmp/marmot/plur-dev`.
+
+To compare compilers, build the Go binary from the same checkout. In a local
+copy of the benchmark manifest, give a project two named commands with absolute
+binary paths and separate `PLUR_HOME` directories. Run that manifest with
+`script/bench-suite --manifest PATH --out DIR`.
+
 ## bench-suite
 
 Runs the pinned benchmark manifest with hyperfine and writes structured trend
