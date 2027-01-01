@@ -10,7 +10,7 @@ labels:
   platform: linux/amd64
 
 variables:
-  - &plur_image 'registry.shark-tet.ts.net/plur/ci:2026-12-17-87ac0691'
+  - &plur_image 'registry.shark-tet.ts.net/plur/ci:2027-01-01-a87dd034'
 
 clone:
   - name: git
