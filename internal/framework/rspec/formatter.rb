@@ -40,7 +40,6 @@ module Plur
       :example_failed,
       :example_passed,
       :example_pending,
-      :example_group_started,
       :example_group_finished,
       :message,
       :seed,
@@ -63,17 +62,6 @@ module Plur
         end
       end
       output_row(type: :load_summary, summary: summary)
-    end
-
-    def example_group_started(notification)
-      output_row(
-        type: :group_started,
-        group: {
-          description: notification.group.description,
-          file_path: notification.group.file_path,
-          line_number: group_line_number(notification.group)
-        }
-      )
     end
 
     def example_group_finished(notification)
@@ -204,13 +192,8 @@ module Plur
       metadata[:line_number] || example.location.to_s.split(":").last.to_i
     end
 
-    def group_line_number(group)
-      metadata = example_metadata(group)
-      metadata[:line_number] || group.location.to_s.split(":").last.to_i
-    end
-
-    def example_metadata(example_or_group)
-      example_or_group.respond_to?(:metadata) ? (example_or_group.metadata || {}) : {}
+    def example_metadata(example)
+      example.respond_to?(:metadata) ? (example.metadata || {}) : {}
     end
 
     def safe_call(obj, method)
