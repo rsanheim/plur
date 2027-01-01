@@ -7,7 +7,7 @@
 #
 # On minitest 5.x discovery happens automatically inside Minitest.run; on
 # minitest 6 plugin loading is opt-in, so plur's worker script calls the
-# documented Minitest.load_plugins after the test files are required.
+# documented Minitest.load "plur" after the test files are required.
 #
 # Wire format: each row's fields mirror the canonical notification types in
 # types/notifications.go (TestCaseNotification, SuiteNotification), which is
@@ -21,7 +21,7 @@ module Plur
   # and SummaryReporter removed from the composite, any bare line on stdout
   # is test-written output by elimination.
   class MinitestReporter < Minitest::StatisticsReporter
-    SEPARATOR = ENV["PLUR_FORMATTER_SEPARATOR"] || "PLUR_JSON:"
+    SEPARATOR = "PLUR_JSON:"
     # Placeholder failure number - plur renumbers globally across workers
     FAILURE_PLACEHOLDER = "‽"
 

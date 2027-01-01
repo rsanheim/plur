@@ -8,9 +8,8 @@ RSpec.describe Plur::JsonRowsFormatter do
 
   def json_messages
     output.string.lines.map do |line|
-      separator = ENV["PLUR_FORMATTER_SEPARATOR"] || "PLUR_JSON:"
-      next unless line.start_with?(separator)
-      JSON.parse(line.sub(separator, ""))
+      next unless line.start_with?("PLUR_JSON:")
+      JSON.parse(line.sub("PLUR_JSON:", ""))
     end.compact
   end
 
@@ -36,20 +35,17 @@ RSpec.describe Plur::JsonRowsFormatter do
     it "outputs a passed example message with full identity metadata" do
       example = double("example",
         id: "./spec/foo_spec.rb[1:1]",
-        description: "does something",
         full_description: "MyClass does something",
         location: "./spec/foo_spec.rb:10",
         file_path: "./spec/foo_spec.rb",
         location_rerun_argument: "./spec/foo_spec.rb:10",
         metadata: {
           line_number: 10,
-          absolute_file_path: "/abs/spec/foo_spec.rb",
           scoped_id: "1:1"
         },
         execution_result: double("result",
           status: :passed,
           run_time: 0.01,
-          pending_message: nil,
           exception: nil))
       notification = double("notification", example: example)
 
@@ -61,11 +57,9 @@ RSpec.describe Plur::JsonRowsFormatter do
       expect(messages[0]["type"]).to eq("example_passed")
       expect(example_json).to include(
         "id" => "./spec/foo_spec.rb[1:1]",
-        "description" => "does something",
         "full_description" => "MyClass does something",
         "location" => "./spec/foo_spec.rb:10",
         "file_path" => "./spec/foo_spec.rb",
-        "absolute_file_path" => "/abs/spec/foo_spec.rb",
         "line_number" => 10,
         "location_rerun_argument" => "./spec/foo_spec.rb:10",
         "scoped_id" => "1:1",
@@ -76,14 +70,12 @@ RSpec.describe Plur::JsonRowsFormatter do
 
     it "falls back to parsing location when metadata is absent" do
       example = double("example",
-        description: "old style",
         full_description: "old style",
         location: "./spec/legacy_spec.rb:42",
         file_path: "./spec/legacy_spec.rb",
         execution_result: double("result",
           status: :passed,
           run_time: 0.5,
-          pending_message: nil,
           exception: nil))
       notification = double("notification", example: example)
 
@@ -105,16 +97,14 @@ RSpec.describe Plur::JsonRowsFormatter do
     it "outputs a failed example message with identity metadata and no exception payload" do
       example = double("example",
         id: "./spec/foo_spec.rb[1:2]",
-        description: "fails",
         full_description: "MyClass fails",
         location: "./spec/foo_spec.rb:20",
         file_path: "./spec/foo_spec.rb",
         location_rerun_argument: "./spec/foo_spec.rb:20",
-        metadata: {line_number: 20, absolute_file_path: "/abs/spec/foo_spec.rb", scoped_id: "1:2"},
+        metadata: {line_number: 20, scoped_id: "1:2"},
         execution_result: double("result",
           status: :failed,
-          run_time: 0.02,
-          pending_message: nil))
+          run_time: 0.02))
       notification = double("notification", example: example)
 
       formatter.example_failed(notification)
@@ -124,35 +114,6 @@ RSpec.describe Plur::JsonRowsFormatter do
       expect(messages[0]["type"]).to eq("example_failed")
       expect(messages[0]["example"]["status"]).to eq("failed")
       expect(messages[0]["example"]).not_to have_key("exception")
-    end
-  end
-
-  describe "#seed" do
-    it "outputs a seed message" do
-      notification = double("notification", seed: 12345)
-
-      formatter.seed(notification)
-
-      messages = json_messages
-      expect(messages.size).to eq(1)
-      expect(messages[0]).to eq({
-        "type" => "seed",
-        "seed" => 12345
-      })
-    end
-  end
-
-  describe "#close" do
-    it "outputs a close message" do
-      notification = double("notification")
-
-      formatter.close(notification)
-
-      messages = json_messages
-      expect(messages.size).to eq(1)
-      expect(messages[0]).to eq({
-        "type" => "close"
-      })
     end
   end
 
@@ -257,14 +218,10 @@ RSpec.describe Plur::JsonRowsFormatter do
     it "outputs a dump_summary message" do
       summary = double("summary",
         fully_formatted: "Finished in 1.23 seconds\n10 examples, 0 failures",
-        totals_line: "10 examples, 0 failures",
-        colorized_totals_line: "\e[32m10 examples, 0 failures\e[0m",
         example_count: 10,
         failure_count: 0,
         pending_count: 0,
-        errors_outside_of_examples_count: 0,
-        duration: 1.23,
-        load_time: 0.1)
+        errors_outside_of_examples_count: 0)
 
       formatter.dump_summary(summary)
 
@@ -273,40 +230,24 @@ RSpec.describe Plur::JsonRowsFormatter do
       expect(messages[0]).to eq({
         "type" => "dump_summary",
         "formatted_output" => "Finished in 1.23 seconds\n10 examples, 0 failures",
-        "totals_line" => "10 examples, 0 failures",
-        "colorized_totals_line" => "\e[32m10 examples, 0 failures\e[0m",
         "example_count" => 10,
         "failure_count" => 0,
         "pending_count" => 0,
-        "errors_outside_of_examples_count" => 0,
-        "duration" => 1.23,
-        "load_time" => 0.1
+        "errors_outside_of_examples_count" => 0
       })
     end
   end
 
   describe "output format" do
     it "prefixes each JSON line with the separator" do
-      notification = double("notification", seed: 42)
+      notification = double("notification", message: "hello")
 
-      formatter.seed(notification)
+      formatter.message(notification)
 
       lines = output.string.lines
       expect(lines.size).to eq(1)
       expect(lines[0]).to start_with("PLUR_JSON:")
-      expect(lines[0]).to include('"type":"seed"')
-    end
-
-    it "respects custom separator from environment variable" do
-      ENV["PLUR_FORMATTER_SEPARATOR"] = "CUSTOM:"
-
-      notification = double("notification", seed: 42)
-      formatter.seed(notification)
-
-      lines = output.string.lines
-      expect(lines[0]).to start_with("CUSTOM:")
-
-      ENV.delete("PLUR_FORMATTER_SEPARATOR")
+      expect(lines[0]).to include('"type":"message"')
     end
   end
 end

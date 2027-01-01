@@ -93,7 +93,7 @@ func TestParseLine_TestResultCarriesIdentityAndLocation(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "FooTest#test_pass", test.TestID)
 	assert.Equal(t, "FooTest#test_pass", test.FullDescription)
-	assert.Equal(t, "test/foo_test.rb:5", test.Location)
+	assert.Equal(t, "test/foo_test.rb", test.FilePath)
 	assert.Equal(t, 5, test.LineNumber)
 }
 
@@ -110,7 +110,6 @@ func TestParseLine_TestResultWithoutSourceLocation(t *testing.T) {
 	test, ok := notifications[0].(types.TestCaseNotification)
 	require.True(t, ok)
 	assert.Empty(t, test.FilePath)
-	assert.Empty(t, test.Location)
 }
 
 func TestParseLine_DumpFailures(t *testing.T) {

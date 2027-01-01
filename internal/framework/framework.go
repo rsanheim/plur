@@ -74,7 +74,7 @@ func Normalize(name string) string {
 // minitest's own plugin discovery (Gem.find_files, which searches the load
 // path) finds minitest/plur_plugin.rb - the extension mechanism prescribed
 // by minitest's "Writing Extensions" docs. Discovery is automatic on
-// minitest 5.x; on 6.x the worker script calls Minitest.load_plugins
+// minitest 5.x; on 6.x the worker script calls Minitest.load "plur"
 // (see BuildRunArgs).
 func minitestDefaultArgs(cfg *config.GlobalConfig) ([]string, error) {
 	loadPath, err := minitest.GetPluginLoadPath(cfg.ConfigPaths.RubyLibDir)

@@ -31,18 +31,16 @@ module Plur
     # Placeholders for numbers - Go replaces with actual incrementing numbers
     FAILURE_PLACEHOLDER = "‽" unless const_defined?(:FAILURE_PLACEHOLDER, false)
     PENDING_PLACEHOLDER = "‽" unless const_defined?(:PENDING_PLACEHOLDER, false)
+    SEPARATOR = "PLUR_JSON:" unless const_defined?(:SEPARATOR, false)
 
     attr_reader :output
     RSpec::Core::Formatters.register(
       self,
       :start,
-      :close,
       :example_failed,
       :example_passed,
       :example_pending,
-      :example_group_finished,
       :message,
-      :seed,
       :dump_failures,
       :dump_pending,
       :dump_summary
@@ -50,7 +48,6 @@ module Plur
 
     def initialize(output)
       @output = output
-      @separator = ENV["PLUR_FORMATTER_SEPARATOR"] || "PLUR_JSON:"
     end
 
     # RSpec filters examples before start, so the split ids are complete here.
@@ -62,15 +59,6 @@ module Plur
         end
       end
       output_row(type: :load_summary, summary: summary)
-    end
-
-    def example_group_finished(notification)
-      output_row(
-        type: :group_finished,
-        group: {
-          description: notification.group.description
-        }
-      )
     end
 
     def example_passed(notification)
@@ -94,19 +82,6 @@ module Plur
       output_row(
         type: :example_failed,
         example: example_to_json(notification.example).merge(failure_line: failure_line)
-      )
-    end
-
-    def seed(notification)
-      output_row(
-        type: :seed,
-        seed: notification.seed
-      )
-    end
-
-    def close(notification)
-      output_row(
-        type: :close
       )
     end
 
@@ -155,14 +130,10 @@ module Plur
       output_row(
         type: :dump_summary,
         formatted_output: summary.fully_formatted,
-        totals_line: summary.totals_line,
-        colorized_totals_line: summary.colorized_totals_line,
         example_count: summary.example_count,
         failure_count: summary.failure_count,
         pending_count: summary.pending_count,
-        errors_outside_of_examples_count: summary.errors_outside_of_examples_count,
-        duration: summary.duration,
-        load_time: summary.load_time
+        errors_outside_of_examples_count: summary.errors_outside_of_examples_count
       )
     end
 
@@ -172,17 +143,14 @@ module Plur
       metadata = example_metadata(example)
       {
         id: safe_call(example, :id),
-        description: example.description,
         full_description: example.full_description,
         location: example.location,
         file_path: example.file_path,
-        absolute_file_path: metadata[:absolute_file_path],
         line_number: example_line_number(example, metadata),
         location_rerun_argument: safe_call(example, :location_rerun_argument),
         scoped_id: metadata[:scoped_id],
         status: example.execution_result.status,
-        run_time: example.execution_result.run_time,
-        pending_message: example.execution_result.pending_message
+        run_time: example.execution_result.run_time
       }
     end
 
@@ -204,7 +172,7 @@ module Plur
     end
 
     def output_row(obj)
-      output.puts @separator + obj.to_json
+      output.puts SEPARATOR + obj.to_json
       output.flush
     end
   end
