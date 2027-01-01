@@ -6,7 +6,6 @@ import "github.com/rsanheim/plur/internal/types"
 type StreamingMessage struct {
 	Type            string         `json:"type"`
 	Example         *StreamExample `json:"example,omitempty"`
-	ExampleGroup    *ExampleGroup  `json:"group,omitempty"`
 	Summary         *LoadSummary   `json:"summary,omitempty"`
 	Message         string         `json:"message,omitempty"`
 	FormattedOutput string         `json:"formatted_output,omitempty"`
@@ -16,13 +15,6 @@ type StreamingMessage struct {
 	PendingCount int     `json:"pending_count,omitempty"`
 	ErrorCount   int     `json:"errors_outside_of_examples_count,omitempty"`
 	Duration     float64 `json:"duration,omitempty"`
-}
-
-// ExampleGroup matches the group format from the Ruby formatter
-type ExampleGroup struct {
-	Description string `json:"description"`
-	FilePath    string `json:"file_path"`
-	LineNumber  int    `json:"line_number"`
 }
 
 // StreamExample matches the example format from the Ruby formatter
@@ -39,6 +31,7 @@ type StreamExample struct {
 	Status                string  `json:"status"`
 	RunTime               float64 `json:"run_time"`
 	PendingMessage        string  `json:"pending_message,omitempty"`
+	FailureLine           string  `json:"failure_line,omitempty"`
 }
 
 // LoadSummary represents the load_summary message's summary field

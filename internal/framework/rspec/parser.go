@@ -11,18 +11,11 @@ import (
 )
 
 // outputParser parses RSpec JSON output into notifications
-type outputParser struct {
-	currentFile string // tracks the current file being tested (from group_started)
-}
+type outputParser struct{}
 
 // NewOutputParser creates a new RSpec output parser
 func NewOutputParser() types.TestOutputParser {
 	return &outputParser{}
-}
-
-// CurrentFile returns the current file being tested
-func (p *outputParser) CurrentFile() string {
-	return p.currentFile
 }
 
 func (p *outputParser) NotificationToProgress(notification types.TestNotification) (string, bool) {
@@ -85,20 +78,24 @@ func (p *outputParser) FormatSummary(suite *types.SuiteNotification, totalExampl
 }
 
 const jsonPrefix string = "PLUR_JSON:"
-const jsonPrefixLen int = len(jsonPrefix)
 
 // ParseLine parses a single line of RSpec output from our Ruby based Plur::JsonRowsFormatter
 // See framework/rspec/formatter.rb for the formatter implementation.
 func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 	notifications := []types.TestNotification{}
 
-	// Check if it's a JSON line
-	if strings.HasPrefix(line, jsonPrefix) {
-		jsonStr := line[jsonPrefixLen:]
-
+	if prefix, jsonStr, found := strings.Cut(line, jsonPrefix); found {
 		var msg StreamingMessage
 		if err := json.Unmarshal([]byte(jsonStr), &msg); err != nil {
 			return nil, false
+		}
+
+		// A test can print without a newline before the formatter writes its row.
+		if prefix != "" {
+			notifications = append(notifications, types.OutputNotification{
+				Event:   types.TestStdout,
+				Content: prefix,
+			})
 		}
 
 		switch msg.Type {
@@ -117,12 +114,6 @@ func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 					LoadTime:  time.Duration(msg.Summary.LoadTime * float64(time.Second)),
 					SplitIDs:  msg.Summary.Split,
 				})
-			}
-		case "group_started":
-			if msg.ExampleGroup != nil && msg.ExampleGroup.FilePath != "" {
-				// RSpec outputs paths with "./" prefix, normalize to match glob discovery
-				filePath := strings.TrimPrefix(msg.ExampleGroup.FilePath, "./")
-				p.currentFile = filePath
 			}
 		case "example_passed", "example_failed", "example_pending":
 			if msg.Example != nil {
@@ -198,6 +189,7 @@ func (p *outputParser) parseStreamExample(msgType string, ex *StreamExample) typ
 		ScopedID:              ex.ScopedID,
 		Status:                ex.Status,
 		Duration:              time.Duration(ex.RunTime * float64(time.Second)),
+		FailureLine:           ex.FailureLine,
 	}
 
 	if msgType == "example_pending" {

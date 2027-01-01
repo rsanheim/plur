@@ -75,7 +75,11 @@ func streamTestOutput(
 				progressType, isProgress := parser.NotificationToProgress(notification)
 				// Handle progress notifications
 				if isProgress {
-					outputChan <- OutputMessage{Type: progressType}
+					msg := OutputMessage{Type: progressType}
+					if test, ok := notification.(types.TestCaseNotification); ok && test.Event == types.TestFailed {
+						msg.Content = test.FailureLine
+					}
+					outputChan <- msg
 				}
 
 				collector.AddNotification(notification)
@@ -85,9 +89,8 @@ func streamTestOutput(
 				if notification.GetEvent() == types.TestStdout {
 					if out, ok := notification.(types.OutputNotification); ok {
 						outputChan <- OutputMessage{
-							Type:        "stdout",
-							Content:     out.Content,
-							CurrentFile: parser.CurrentFile(),
+							Type:    "stdout",
+							Content: out.Content,
 						}
 					}
 				}
@@ -100,9 +103,8 @@ func streamTestOutput(
 			// duplicate lines that already streamed.
 			if !consumed {
 				outputChan <- OutputMessage{
-					Type:        "stdout",
-					Content:     line,
-					CurrentFile: parser.CurrentFile(),
+					Type:    "stdout",
+					Content: line,
 				}
 			}
 

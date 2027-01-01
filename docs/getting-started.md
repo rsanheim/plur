@@ -45,6 +45,8 @@ Available platforms:
 * Linux ARM64
 * Windows x86_64 (experimental)
 
+Run `plur self-update` to update a standalone installation on macOS or Linux.
+
 ## Verify
 
 ```bash

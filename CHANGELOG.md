@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## v0.84.1 - 2026-12-27
+
+* Remove the `--rspec-trace` flag.
+  [#304](https://github.com/rsanheim/plur/pull/304)
+
+## v0.84.0 - 2026-12-24
+
+* Run `plur self-update` to update a standalone installation on macOS or Linux.
+  Use `plur self-update --check` to check for updates without installing.
+  [#286](https://github.com/rsanheim/plur/pull/286)
+* Summary mode now shows failures as workers report them, including in CI logs. RSpec prints
+  the rerun command. Minitest prints the test name and assertion location when available.
+  [#283](https://github.com/rsanheim/plur/pull/283)
+* Update doublestar to 4.10.7 and x/term to 0.49.0.
+  [#237](https://github.com/rsanheim/plur/pull/237), [#264](https://github.com/rsanheim/plur/pull/264)
+
 ## v0.83.0 - 2026-12-12
 
 * Build Plur with [Go 1.27.5](https://go.dev/doc/devel/release#go1.27.5) for security fixes in JSON, MIME, multipart form, and HTTP handling.
@@ -15,7 +31,7 @@
 
 * Fix Enter in Minitest watch mode so it runs all matching tests. [#227](https://github.com/rsanheim/plur/pull/227)
 * Reduce runtime-cache size and load large caches in parallel. Plur rebuilds existing timing data on the next full test run after upgrading. [#218](https://github.com/rsanheim/plur/pull/218)
-* Update Bundler to 4.1.1, refresh development gems, and remove Guard. Update the Rails fixture to websocket-driver 0.9.1 and websocket-extensions 0.3.0. [#226](https://github.com/rsanheim/plur/pull/226), [#225](https://github.com/rsanheim/plur/pull/225)
+* dependency hygiene [#226](https://github.com/rsanheim/plur/pull/226), [#225](https://github.com/rsanheim/plur/pull/225)
 
 ## v0.82.2 - 2026-11-28
 

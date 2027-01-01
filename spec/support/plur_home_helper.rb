@@ -25,10 +25,10 @@ module PlurHomeHelper
   end
 
   # Bundler's version resets ENV to its load-time snapshot, which brings back
-  # the real HOME. Only usable inside an example.
+  # the real HOME and outer plur settings. Only usable inside an example.
   def with_unbundled_env
     Bundler.with_unbundled_env do
-      ENV["HOME"] = @isolated_home.to_s
+      isolate_env(@isolated_home.to_s)
       yield
     end
   end
