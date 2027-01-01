@@ -53,11 +53,6 @@ func NewOutputParser() types.TestOutputParser {
 	}
 }
 
-// CurrentFile returns empty string for minitest (no structured file tracking)
-func (p *outputParser) CurrentFile() string {
-	return ""
-}
-
 // ParseLine parses a single line of output from our Ruby based Plur::MinitestReporter
 func (p *outputParser) ParseLine(line string) ([]types.TestNotification, bool) {
 	idx := strings.Index(line, jsonPrefix)

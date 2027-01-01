@@ -61,10 +61,6 @@ func (m *mockParser) ColorizeSummary(summary string, hasFailures bool) string {
 	return summary
 }
 
-func (m *mockParser) CurrentFile() string {
-	return ""
-}
-
 func TestStreamTestOutput_HelperProcess(t *testing.T) {
 	if os.Getenv("PLUR_TEST_STREAM_HELPER_PROCESS") != "1" {
 		return
