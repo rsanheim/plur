@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.84.1 - 2026-12-27
+
+* Remove the `--rspec-trace` flag.
+  [#304](https://github.com/rsanheim/plur/pull/304)
+
 ## v0.84.0 - 2026-12-24
 
 * Run `plur self-update` to update a standalone installation on macOS or Linux.

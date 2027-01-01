@@ -105,19 +105,6 @@ namespace :test do
       sh "plur", "-C", rails_dir, "-n", PLUR_CORES.to_s, err: "/dev/null"
     end
   end
-
-  desc "Run Ruby specs against all RSpec appraisals"
-  task appraisals: :install do
-    puts "[test:appraisals] Running specs against all RSpec appraisals..."
-    sh "bundle exec appraisal rake test"
-  end
-
-  desc "Run Ruby specs against a specific appraisal (e.g., bin/rake test:appraisal[rspec-3.13.1])"
-  task :appraisal, [:name] => :install do |_t, args|
-    name = args[:name] || abort("Usage: bin/rake test:appraisal[rspec-3.13.1]")
-    puts "[test:appraisal] Running specs with #{name}..."
-    sh "bundle exec appraisal #{name} rake test"
-  end
 end
 
 namespace :lint do
