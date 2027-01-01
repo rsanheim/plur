@@ -9,7 +9,7 @@ when:
 
 steps:
   - name: publish
-    image: quay.io/buildah/stable:v1.43.4-immutable
+    image: quay.io/buildah/stable:v1.46.1-immutable
     environment:
       STORAGE_DRIVER: vfs
     when:
