@@ -20,7 +20,6 @@ type GlobalConfig struct {
 	WorkerCount int
 	RuntimeDir  string
 	FirstIs1    bool // Start TEST_ENV_NUMBER at 1 instead of empty string
-	RspecTrace  bool // Prefix stdout/stderr with source file path (RSpec only)
 	RspecSplit  bool // EXPERIMENTAL: split long RSpec files across workers
 
 	// Configuration source tracking
