@@ -1,0 +1,12 @@
+# Use Solidus's existing SQLite database configuration with a separate file
+# for each Plur worker. The upstream serial run retains its original filename.
+diff --git a/core/lib/spree/testing_support/dummy_app/database.yml b/core/lib/spree/testing_support/dummy_app/database.yml
+--- a/core/lib/spree/testing_support/dummy_app/database.yml
++++ b/core/lib/spree/testing_support/dummy_app/database.yml
+@@ -39,5 +39,5 @@
+ <% elsif adapter == 'sqlite3' %>
+ test:
+   <<: *default
+-  database: db/<%= db_prefix %>_test.sqlite3
++  database: db/<%= db_prefix %>_test<%= ENV['TEST_ENV_NUMBER'] %>.sqlite3
+   timeout: 10000

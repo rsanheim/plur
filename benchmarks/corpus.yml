@@ -1,0 +1,524 @@
+# Verbose Plur output records the files and environment assigned to each worker.
+defaults:
+  container: true
+  workers: 4
+  tools: ["ruby"]
+  env:
+    MISE_RUBY_VERSION: "3.4.13"
+profiles:
+  gem-rspec:
+    serial: ["bundle", "exec", "rspec"]
+    parallel: ["plur", "--verbose", "-n", "{workers}"]
+  rails-rspec:
+    services: ["postgres"]
+    tools: ["ruby", "node"]
+    env:
+      RAILS_ENV: "test"
+    yarn: "1.22.22"
+projects:
+  - name: "backspin"
+    repo: "https://github.com/rsanheim/backspin.git"
+    ref: "a066f332cdefee58a87e76c756d59a40eceb9448"
+    profile: "gem-rspec"
+    env:
+      MISE_RUBY_VERSION: "4.0.7"
+    scope: "RSpec specs"
+  - name: "rack"
+    repo: "https://github.com/rack/rack.git"
+    ref: "e1f22fdbe99afd2126b6fbf05bb12399359574b7"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/rack_Gemfile.lock\" Gemfile.lock"
+    env:
+      MISE_RUBY_VERSION: "3.4.13"
+      CI: "true"
+    serial: ["bundle", "exec", "rake", "test:regular"]
+    parallel: ["plur", "--verbose", "test/spec_*.rb", "--use", "minitest", "-n", "{workers}"]
+    scope: "Minitest test/spec_*.rb; regular rake suite"
+    framework: "minitest"
+  - name: "pundit"
+    repo: "https://github.com/varvet/pundit.git"
+    ref: "ea9e31a2d7993f038ee52b94ccc9c7411637ba89"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/pundit_Gemfile.lock\" Gemfile.lock"
+    scope: "RSpec spec directory"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
+  - name: "rubocop-rspec"
+    repo: "https://github.com/rubocop/rubocop-rspec.git"
+    ref: "0a35205058b3103de1ab14898597f5008747a5be"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/rubocop-rspec_Gemfile.lock\" Gemfile.lock"
+    scope: "RSpec spec directory"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
+  - name: "dry-validation"
+    repo: "https://github.com/dry-rb/dry-validation.git"
+    ref: "3a3b0fda29c0a71b538da39425a602b02263cf9a"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/dry-validation_Gemfile.lock\" Gemfile.lock"
+    scope: "RSpec spec directory; excludes repeated extension isolation CI tasks"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
+  - name: "rspec-core"
+    repo: "https://github.com/rspec/rspec.git"
+    ref: "9d2684bb705c849a06fcce769f0e368a4ecfb207"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/rspec-core_Gemfile.lock\" ../Gemfile.lock"
+    subdir: "rspec-core"
+    scope: "RSpec specs in rspec-core; excludes Cucumber and CI one-by-one runs"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "-n", "{workers}"]
+    env:
+      RSPEC_CI: "true"
+      RSPEC_VERSION: "= 4.0.0.pre"
+  - name: "faker"
+    repo: "https://github.com/faker-ruby/faker.git"
+    ref: "702f22db58735e5607084b25fa3a45661014f6c7"
+    scope: "Test::Unit test/**/**/test*.rb; upstream test task also starts Minitest autorun"
+    framework: "minitest"
+    serial: ["bundle", "exec", "rake", "test"]
+    parallel: ["plur", "--verbose", "test/**/**/test*.rb", "--use", "minitest", "-n", "{workers}"]
+  - name: "rails-activesupport"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "activesupport"
+    services: ["redis"]
+    scope: "Active Support test task; upstream skips memcached tests without a memcached server"
+    framework: "minitest"
+    serial: ["bundle", "exec", "rake", "test"]
+    parallel: ["plur", "--verbose", "test/**/*_test.rb", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    env:
+      RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
+      CORPUS_REDIS_MODE: "pair"
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
+  - name: "rails-actionpack"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "actionpack"
+    scope: "Minitest test directory of Rails component"
+    framework: "minitest"
+    serial: ["bundle", "exec", "rake", "test"]
+    parallel: ["plur", "--verbose", "test/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    env:
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      SE_CACHE_PATH: "/mise/cache/selenium"
+      SE_AVOID_STATS: "true"
+      BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
+  - name: "rails-actionview"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "actionview"
+    scope: "Action View template tests; upstream test:template task"
+    framework: "minitest"
+    serial: ["bundle", "exec", "rake", "test:template"]
+    parallel: ["plur", "--verbose", "test/template/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    env:
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
+  - name: "rails-activerecord"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "activerecord"
+    scope: "Active Record Arel tests; upstream test:arel task"
+    framework: "minitest"
+    serial: ["bundle", "exec", "rake", "test:arel"]
+    parallel: ["plur", "--verbose", "test/cases/arel/**/*_test.rb", "--use", "minitest", "-n", "{workers}"]
+    services: []
+    env:
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "db:job:storage:doc:mdl"
+  - name: "cfp-app"
+    repo: "https://github.com/rubycentral/cfp-app.git"
+    ref: "adca574dc1dcde8625401c567a8084be59617c22"
+    profile: "rails-rspec"
+    prepare:
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["bin/rails", "assets:precompile"]
+    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    scope: "RSpec excluding spec/system"
+    env:
+      MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "26.13.1"
+  - name: "lobsters"
+    repo: "https://github.com/lobsters/lobsters.git"
+    ref: "959521a6fb88228e3147b8aec31a9e4a1b16d942"
+    scope: "Upstream full RSpec suite; four SQLite databases per worker"
+    serial: ["bundle", "exec", "rspec"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}"]
+    env:
+      RAILS_ENV: "test"
+      MISE_RUBY_VERSION: "4.0.10"
+    prepare:
+      -
+        cmd: ["bin/rails", "db:schema:load", "db:migrate"]
+      -
+        cmd: ["plur", "rails", "-n", "{workers}", "db:schema:load", "db:migrate"]
+    post_checkout: "cp .github/workflows/check/* config/ && cp config/database.yml.sample config/database.yml"
+    patches: ["patches/lobsters/database.patch"]
+    services: []
+  - name: "alonetone"
+    repo: "https://github.com/sudara/alonetone.git"
+    ref: "0daf883e28079e647502b6faa27243df67a81321"
+    scope: "Upstream normal RSpec suite, excludes spec/features"
+    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    env:
+      RAILS_ENV: "test"
+      MISE_RUBY_VERSION: "4.0.10"
+      DATABASE_URL: "mysql2://root:corpus-local-only@mysql:3306"
+      MISE_NODE_VERSION: "24.19.0"
+    prepare:
+      -
+        cmd: ["bin/rails", "setup:copy_config", "setup:touch_js"]
+      -
+        cmd: ["yarn", "install", "--frozen-lockfile"]
+      -
+        cmd: ["bin/rails", "db:create", "db:schema:load"]
+      -
+        cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      -
+        cmd: ["bin/rails", "dartsass:build"]
+      -
+        cmd: ["yarn", "build"]
+      -
+        cmd: ["yarn", "build:admin-css"]
+      -
+        cmd: ["yarn", "build:admin-js"]
+    patches: ["patches/alonetone/database.patch", "patches/alonetone/storage.patch"]
+    services: ["mysql"]
+    tools: ["ruby", "node"]
+    yarn: "1.22.22"
+    post_checkout: "cp config/database.example.yml config/database.yml"
+  - name: "rubygems-org"
+    repo: "https://github.com/rubygems/rubygems.org.git"
+    ref: "8d4623e862281eedeed537a606bd95e783ebf410"
+    scope: "Minitest test/models; excludes system tests"
+    serial: ["bin/rails", "test", "test/models"]
+    parallel: ["plur", "--verbose", "test/models/**/*_test.rb", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    env:
+      RAILS_ENV: "test"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      MISE_RUBY_VERSION: "4.0.10"
+      ELASTICSEARCH_URL: "http://search:9200"
+    services: ["postgres", "search"]
+    patches: ["patches/rubygems-org/search-index.patch"]
+    post_checkout: "cp config/database.yml.sample config/database.yml"
+    prepare:
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+    framework: "minitest"
+  - name: "growstuff"
+    # ERB interprets a literal opening delimiter even inside a YAML comment.
+    patches: ["patches/growstuff/database-comment.patch"]
+    repo: "https://github.com/Growstuff/growstuff.git"
+    ref: "2cec77b368b67b6632976c8ffc48ad936b3fa650"
+    profile: "rails-rspec"
+    env:
+      MISE_RUBY_VERSION: "4.0.10"
+      APP_DOMAIN_NAME: "localhost:3000"
+      APP_PROTOCOL: "http"
+      DEVISE_SECRET_KEY: "secret"
+      GROWSTUFF_EMAIL: "noreply@test.growstuff.org"
+      GROWSTUFF_FLICKR_KEY: "secretkey"
+      GROWSTUFF_FLICKR_SECRET: "secretsecret"
+      GROWSTUFF_SITE_NAME: "Growstuff (corpus)"
+      RAILS_SECRET_TOKEN: "supersecret"
+      MISE_NODE_VERSION: "24.19.0"
+    bundle_platforms: ["aarch64-linux", "x86_64-linux"]
+    prepare:
+      - cmd: ["yarn", "install", "--frozen-lockfile"]
+      - cmd: ["yarn", "build"]
+      - cmd: ["yarn", "build:css"]
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+    serial: ["bundle", "exec", "rspec", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/features/**/*_spec.rb"]
+    scope: "RSpec excluding spec/features"
+    # spec/support/clean_database.rb truncates the current database before every suite.
+    rspec_replay_seeds: [3221, 47382]
+  - name: "solidus"
+    repo: "https://github.com/solidusio/solidus.git"
+    ref: "de18c02ecade47087c82c3f8c8f785142fcd79e1"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/solidus_Gemfile.lock\" ../Gemfile.lock"
+    scope: "Solidus core RSpec suite; SQLite adapter"
+    serial: ["bundle", "exec", "rspec"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}"]
+    subdir: "core"
+    patches: ["patches/solidus/worker-databases.patch"]
+    services: []
+    env:
+      MISE_RUBY_VERSION: "3.4.13"
+      RAILS_ENV: "test"
+      DB: "sqlite"
+      BUNDLE_WITHOUT: "lint release"
+      RAILS_VERSION: "~> 8.0"
+    prepare:
+      - cmd: ["bundle", "exec", "rake", "test_app"]
+      - cmd: ["plur", "rake", "--first-is-1", "-n", "{workers}", "test_app"]
+  - name: "mastodon"
+    repo: "https://github.com/mastodon/mastodon.git"
+    ref: "b883ea22f980049fbcde03bd4e4e82a7bc22470f"
+    scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
+    serial: ["bin/rspec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    env:
+      REDIS_URL: null
+      REDIS_HOST: null
+      RAILS_ENV: "test"
+      DB_HOST: "postgres"
+      DB_USER: "postgres"
+      DB_PASS: "postgres"
+      ALLOW_NOPAM: "true"
+      MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "26.13.1"
+    services: ["postgres", "redis"]
+    localhost_service: "redis"
+    tools: ["ruby", "node"]
+    prepare:
+      - cmd: ["npm", "install", "--global", "--prefix", "/mise/yarn", "corepack@0.36.0"]
+      - cmd: ["yarn", "workspaces", "focus", "--production"]
+      - cmd: ["env", "-u", "DATABASE_URL", "RAILS_ENV=production", "BUNDLE_WITH=production", "SECRET_KEY_BASE_DUMMY=1", "bundle", "install", "--jobs", "4", "--retry", "2"]
+      - cmd: ["env", "-u", "DATABASE_URL", "RAILS_ENV=production", "BUNDLE_WITH=production", "SECRET_KEY_BASE_DUMMY=1", "bin/rails", "assets:precompile"]
+      - cmd: ["bundle", "check"]
+      - cmd: ["bin/rails", "db:setup"]
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:test:prepare"]
+  - name: "chatwoot"
+    repo: "https://github.com/chatwoot/chatwoot.git"
+    ref: "4dd934842ed926a3d40963465117def51cd0392b"
+    scope: "Full RSpec spec directory, including spec/enterprise, with upstream default filters"
+    serial: ["bundle", "exec", "rspec", "spec"]
+    parallel: ["plur", "--verbose", "spec", "--first-is-1", "-n", "{workers}"]
+    timeout: 7200
+    stock_2_env:
+      POSTGRES_DATABASE: "chatwoot_test_stock2"
+      CORPUS_STOCK_ROLE: "63"
+    env:
+      RUBYOPT: "-r/opt/plur/benchmarks/corpus-redis-env.rb"
+      CORPUS_REDIS_MODE: "single"
+      OPENSEARCH_URL: "http://localhost:9200"
+      RAILS_ENV: "test"
+      MISE_RUBY_VERSION: "3.4.13"
+      MISE_NODE_VERSION: "24.22.1"
+      MISE_PNPM_VERSION: "10.2.0"
+    services: ["pgvector", "redis", "opensearch2"]
+    localhost_service: "opensearch2"
+    patches: ["patches/chatwoot/search-index.patch", "patches/chatwoot/storage.patch"]
+    tools: ["ruby", "node", "pnpm"]
+    prepare:
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["env", "POSTGRES_DATABASE=chatwoot_test_stock2", "CORPUS_STOCK_ROLE=63", "bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["pnpm", "install", "--frozen-lockfile"]
+      - cmd: ["bin/vite", "build", "--mode", "test"]
+  - name: "openfoodnetwork"
+    repo: "https://github.com/openfoodfoundation/openfoodnetwork.git"
+    ref: "71d4829cd2f471dbaf9bf94a33a3e6411c5df9d9"
+    scope: "RSpec spec directory excluding spec/system"
+    serial: ["bundle", "exec", "rspec", "spec", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    parallel: ["plur", "--verbose", "spec", "--first-is-1", "-n", "{workers}", "--exclude-pattern", "spec/system/**/*_spec.rb"]
+    env:
+      RAILS_ENV: "test"
+      DISABLE_SPRING: "1"
+      MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "24.22.1"
+      OFN_REDIS_HOST: "redis:6379"
+    services: ["postgres", "redis"]
+    patches: ["patches/openfoodnetwork/redis-isolation.patch"]
+    tools: ["ruby", "node"]
+    yarn: "1.22.22"
+    prepare:
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["yarn", "install", "--frozen-lockfile"]
+      - cmd: ["bin/rails", "assets:precompile"]
+  - name: "bike-index"
+    repo: "https://github.com/bikeindex/bike_index.git"
+    ref: "069ef4f92c51bb012522adfa28751b6d20f510c3"
+    scope: "RSpec spec/models only"
+    serial: ["bundle", "exec", "rspec", "spec/models"]
+    parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
+    env:
+      RAILS_ENV: "test"
+      MISE_RUBY_VERSION: "4.0.10"
+      MISE_NODE_VERSION: "24.22.2"
+      PGHOST: "postgres"
+      PGUSER: "postgres"
+      REDIS_URL: null
+      TZ: "America/Chicago"
+      CI_WITHOUT_SECRETS: "true"
+    services: ["postgres", "redis"]
+    localhost_service: "redis"
+    tools: ["ruby", "node"]
+    prepare:
+      - cmd: ["plur", "rails:init"]
+      - cmd: ["bin/rails", "db:create", "db:schema:load"]
+      - cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+  - name: "gumroad"
+    repo: "https://github.com/antiwork/gumroad.git"
+    ref: "0aaf779fe547784619b05a9fbc7ddd4a8aed0331"
+    scope: "RSpec spec/models only; excludes separate Rails tests"
+    serial: ["bin/rspec", "spec/models"]
+    parallel: ["plur", "--verbose", "spec/models", "--first-is-1", "-n", "{workers}"]
+    timeout: 7200
+    env:
+      RAILS_ENV: "test"
+      DISABLE_SPRING: "1"
+      CI: "true"
+      ELASTICSEARCH_HOST: "http://elasticsearch:9200"
+      DYNAMODB_ENDPOINT: "http://dynamodb:8000"
+      CORPUS_DYNAMODB_TABLE_PREFIX: "corpus_gumroad_"
+      AWS_ACCESS_KEY_ID: "CorpusLocalOnly"
+      AWS_SECRET_ACCESS_KEY: "CorpusLocalOnly"
+      AWS_EC2_METADATA_DISABLED: "true"
+      AWS_S3_ENDPOINT: "http://minio:9000"
+      REDIS_HOST: "redis:6379/10"
+      SIDEKIQ_REDIS_HOST: "redis:6379/11"
+      RPUSH_REDIS_HOST: "redis:6379/12"
+      RACK_ATTACK_REDIS_HOST: "redis:6379/13"
+      MISE_RUBY_VERSION: "3.4.12"
+      DATABASE_URL: "mysql2://root:corpus-local-only@mysql:3306"
+      DATABASE_NAME: "gumroad_development"
+      DATABASE_HOST: "mysql"
+      DATABASE_PORT: "3306"
+      DATABASE_USERNAME: "root"
+      DATABASE_PASSWORD: "corpus-local-only"
+      MISE_NODE_VERSION: "22.23.4"
+      NODE_ENV: "test"
+    services: ["mysql", "redis", "elasticsearch", "dynamodb", "minio"]
+    tools: ["ruby", "node"]
+    prepare:
+      - cmd: ["corepack", "npm", "ci", "--no-audit", "--no-fund"]
+      -
+        cmd: ["bin/rails", "db:create", "db:schema:load"]
+      -
+        cmd: ["plur", "rails", "-n", "{workers}", "db:create", "db:schema:load"]
+      - cmd: ["bundle", "exec", "rake", "js:export", "pages_tailwind:build", "vite:build_all", "vite:build_widget"]
+      - cmd:
+          - bin/rails
+          - runner
+          - |
+            raise "expected run-owned MinIO" unless Rails.env.test? && AWS_S3_ENDPOINT == "http://minio:9000"
+            s3 = Aws::S3::Client.new
+            [S3_BUCKET, INVOICES_S3_BUCKET].each do |bucket|
+              s3.create_bucket(bucket: bucket)
+              s3.put_bucket_versioning(bucket: bucket, versioning_configuration: {status: "Enabled"})
+              s3.put_bucket_policy(bucket: bucket, policy: JSON.generate(
+                Version: "2012-10-17",
+                Statement: [{Effect: "Allow", Principal: "*", Action: "s3:GetObject", Resource: "arn:aws:s3:::#{bucket}/*"}]
+              ))
+            end
+            %w[private public].each do |visibility|
+              Rails.root.join("docker/fixture-files-#{visibility}.txt").readlines(chomp: true).reject(&:empty?).each do |name|
+                path = Rails.root.join("spec/support/fixtures", name)
+                File.open(path, "rb") do |body|
+                  content_type = Marcel::MimeType.for(path, name: name)
+                  s3.put_object(bucket: S3_BUCKET, key: "specs/#{name}", body: body, content_type: content_type)
+                end
+              end
+            end
+    patches: ["patches/gumroad/database.patch", "patches/gumroad/elasticsearch-worker.patch", "patches/gumroad/dynamodb-worker.patch"]
+  - name: "discourse"
+    repo: "https://github.com/discourse/discourse.git"
+    blocked: "Requires libvips 8.18 or newer and a local redis-server for isolated test workers"
+    ref: "ac77474119d494def39d3f7d24487d1cddfbac04"
+    scope: "RSpec excluding spec/system; upstream test filters and configuration apply"
+  # This project also measures wall time after the parity comparison.
+  - name: "rubocop"
+    repo: "https://github.com/rubocop/rubocop.git"
+    ref: "37bf5ade07fac82275840181a351bc5d934a9af1"
+    profile: "gem-rspec"
+    post_checkout: "cp \"$PLUR_ROOT/benchmarks/rubocop_Gemfile.lock\" Gemfile.lock"
+    env:
+      MISE_RUBY_VERSION: "4.0.10"
+      CI: "true"
+    warmup: 1
+    runs: 5
+    parameter-lists:
+      - var: "workers"
+        values: "4,8"
+    commands: ["plur --workers {workers}"]
+    scope: "RSpec specs"
+  - name: "rails-activerecord-mysql2"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "activerecord"
+    scope: "test:mysql2 loads test/cases/**/*_test.rb outside adapters/, plus test/cases/adapters/mysql2/**/*_test.rb and test/cases/adapters/abstract_mysql_adapter/**/*_test.rb. Other adapter directories and test/activejob are outside this task."
+    framework: "minitest"
+    files_from_rake: true
+    serial: ["bundle", "exec", "rake", "test:mysql2"]
+    parallel: ["plur", "--verbose", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    services: ["mysql"]
+    patches: ["patches/rails-activerecord/worker-databases.patch"]
+    env:
+      ARCONN: "mysql2"
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "job:storage:doc:mdl"
+      MYSQL_HOST: "mysql"
+      MYSQL_PORT: "3306"
+    prepare:
+      - cmd:
+          - sh
+          - -ec
+          - |
+            for worker in '' $(seq 1 {workers}); do
+              TEST_ENV_NUMBER="$worker" bundle exec ruby -rrake -e '
+                load "Rakefile"
+                ENV["MYSQL_PWD"] = "corpus-local-only"
+                Rake::Task["db:mysql:build_user"].invoke
+                ENV.delete("MYSQL_PWD")
+                Rake::Task["db:mysql:build"].invoke
+              '
+              suffix=""
+              if [ -n "$worker" ]; then suffix="_plur$worker"; fi
+              for database in "activerecord_unittest$suffix" "activerecord_unittest2$suffix"; do
+                mysql --host="$MYSQL_HOST" --port="$MYSQL_PORT" --user=rails --database="$database" -e 'SELECT 1' >/dev/null
+              done
+            done
+  - name: "rails-activerecord-postgresql"
+    repo: "https://github.com/rails/rails.git"
+    ref: "5888defcb36251e55e944c27476556a40a17e258"
+    subdir: "activerecord"
+    scope: "test:postgresql loads test/cases/**/*_test.rb outside adapters/, plus test/cases/adapters/postgresql/**/*_test.rb. Other adapter directories and test/activejob are outside this task."
+    framework: "minitest"
+    files_from_rake: true
+    serial: ["bundle", "exec", "rake", "test:postgresql"]
+    parallel: ["plur", "--verbose", "--use", "minitest", "--first-is-1", "-n", "{workers}"]
+    services: ["postgres"]
+    patches: ["patches/rails-activerecord/worker-databases.patch"]
+    env:
+      ARCONN: "postgresql"
+      RAILS_MINITEST_PLUGIN: "true"
+      PARALLEL_WORKERS: "1"
+      MT_CPU: "1"
+      BUNDLE_WITHOUT: "job:storage:doc:mdl"
+      DATABASE_URL: null
+      PGHOST: "postgres"
+      PGUSER: "postgres"
+    prepare:
+      - cmd:
+          - sh
+          - -ec
+          - |
+            for worker in '' $(seq 1 {workers}); do
+              TEST_ENV_NUMBER="$worker" bundle exec rake db:postgresql:build
+              suffix=""
+              if [ -n "$worker" ]; then suffix="_plur$worker"; fi
+              for database in "activerecord_unittest$suffix" "activerecord_unittest2$suffix"; do
+                psql --no-psqlrc --set=ON_ERROR_STOP=1 --dbname="$database" -c 'SELECT 1' >/dev/null
+              done
+            done

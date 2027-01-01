@@ -1,0 +1,10 @@
+--- a/config/storage.yml
++++ b/config/storage.yml
+@@ -1,6 +1,6 @@
+ filesystem:
+   service: Disk
+-  root: <%= Rails.root.join('storage') %>
++  root: <%= Rails.root.join('storage') %><%= "/worker-#{ENV['TEST_ENV_NUMBER']}" if Rails.env.test? && ENV['TEST_ENV_NUMBER'].present? %>
+ s3:
+   service: S3
+   access_key_id: <%= Rails.configuration.alonetone.amazon_access_key_id %>

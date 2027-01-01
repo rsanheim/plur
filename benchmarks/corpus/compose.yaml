@@ -1,0 +1,175 @@
+x-coordinator: &coordinator
+  image: ${CORPUS_IMAGE}
+  user: "${CORPUS_UID}:${CORPUS_GID}"
+  entrypoint: ["/opt/corpus-ruby/bin/ruby", "/opt/plur/benchmarks/corpus-runner.rb"]
+  tmpfs:
+    - /home/corpus:mode=1777
+  environment: &coordinates
+    CORPUS_MANIFEST: /manifest.yml
+    CORPUS_EVIDENCE: /evidence
+    CORPUS_CHECKOUT: ${CORPUS_CONTAINER_CHECKOUT}
+    CORPUS_PLUR_REV: ${CORPUS_PLUR_REV:-unknown}
+    CORPUS_RUN_ID: ${CORPUS_RUN_ID}
+    CORPUS_HOST_NAME: ${CORPUS_HOST_NAME}
+    CORPUS_HOST_OS: ${CORPUS_HOST_OS}
+    CORPUS_HOST_ARCH: ${CORPUS_HOST_ARCH}
+    CORPUS_RUNTIME: ${CORPUS_RUNTIME}
+    CORPUS_IMAGE_ID: ${CORPUS_IMAGE_ID}
+    CORPUS_IMAGE_ARCH: ${CORPUS_IMAGE_ARCH}
+    PLUR_ROOT: /opt/plur
+
+services:
+  control:
+    <<: *coordinator
+    network_mode: none
+    volumes:
+      - type: bind
+        source: ${CORPUS_MANIFEST}
+        target: /manifest.yml
+        read_only: true
+      - type: bind
+        source: ${CORPUS_ASSETS}
+        target: /opt/plur/benchmarks
+        read_only: true
+      - type: bind
+        source: ${CORPUS_CONTROL_EVIDENCE}
+        target: /evidence
+  app:
+    <<: *coordinator
+    working_dir: ${CORPUS_CONTAINER_CHECKOUT}
+    environment:
+      <<: *coordinates
+      BUNDLE_PATH: /bundle
+      MISE_YES: "1"
+      MISE_TRUSTED_CONFIG_PATHS: ${CORPUS_CONTAINER_CHECKOUT}
+      MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: ruby,node
+      YARN_CACHE_FOLDER: /mise/cache/yarn
+    volumes:
+      - type: bind
+        source: ${CORPUS_MANIFEST}
+        target: /manifest.yml
+        read_only: true
+      - type: bind
+        source: ${CORPUS_ASSETS}
+        target: /opt/plur/benchmarks
+        read_only: true
+      - type: bind
+        source: ${CORPUS_PROJECT_EVIDENCE}
+        target: /evidence
+      - type: bind
+        source: ${CORPUS_PROJECT_CHECKOUT}
+        target: ${CORPUS_CONTAINER_CHECKOUT}
+      - mise:/mise
+      - bundle:/bundle
+  mysql:
+    image: mysql:8.4.7
+    profiles: [mysql]
+    environment:
+      MYSQL_ROOT_PASSWORD: corpus-local-only
+      MYSQL_ROOT_HOST: "%"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=corpus-local-only mysql --protocol=TCP -h 127.0.0.1 -u root -Nse 'SELECT 1' | grep -qx 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+  postgres: &postgres
+    image: postgres:17.12-trixie
+    profiles: [postgres]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  pgvector:
+    <<: *postgres
+    image: pgvector/pgvector:0.8.2-pg17-trixie
+    profiles: [pgvector]
+    networks:
+      default:
+        aliases: [postgres]
+  redis:
+    image: redis:8.12.0-trixie
+    profiles: [redis]
+    command: ["redis-server", "--databases", "64"]
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  search: &opensearch
+    image: opensearchproject/opensearch@sha256:44ba7ea58a319adf61c33ab16873f9ef5dbb30b291a832d375172f0b2d24e3c9
+    profiles: [search]
+    environment:
+      discovery.type: single-node
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      DISABLE_SECURITY_PLUGIN: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    tmpfs:
+      - /usr/share/opensearch/data:uid=1000,gid=1000,mode=0700
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=5s"]
+      interval: 3s
+      timeout: 7s
+      retries: 40
+
+  # Chatwoot enterprise CI uses OpenSearch 2.11.0.
+  opensearch2:
+    <<: *opensearch
+    image: opensearchproject/opensearch@sha256:2f49c399988df5c9a3b25a05ec78ea75ac4b39ae76e1d2609f94a653224bb24b
+    profiles: [opensearch2]
+
+  elasticsearch:
+    image: elasticsearch@sha256:a13cd87cbf139fadbca64972ef2c8777222236887d303e4177c1ab7cff1b52f6
+    profiles: [elasticsearch]
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    tmpfs:
+      - /usr/share/elasticsearch/data:uid=1000,gid=1000
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow"]
+      interval: 3s
+      timeout: 5s
+      retries: 45
+
+  dynamodb:
+    image: amazon/dynamodb-local@sha256:ff89bd48ff32cd8d9be5fee8873b65b8854dc408f1afe881be6eb00247bc0dab
+    profiles: [dynamodb]
+    command: ["-jar", "DynamoDBLocal.jar", "-inMemory", "-sharedDb"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8000"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:bd014394a80898e68c149f2311fdf8d5a2c2f3bb2c33b9327ae6d02b4b065ae1
+    profiles: [minio]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: CorpusLocalOnly
+      MINIO_ROOT_PASSWORD: CorpusLocalOnly
+    tmpfs:
+      - /data:uid=65532,mode=0700
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mise:
+    external: ${CORPUS_EXTERNAL_VOLUMES:-true}
+    name: ${CORPUS_MISE_VOLUME}
+  bundle:
+    external: ${CORPUS_EXTERNAL_VOLUMES:-true}
+    name: ${CORPUS_BUNDLE_VOLUME}

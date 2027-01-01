@@ -1,0 +1,11 @@
+--- a/config/storage.yml
++++ b/config/storage.yml
+@@ -1,5 +1,6 @@
+ test:
+   service: Disk
+-  root: <%= Rails.root.join("tmp/storage") %>
+-
++  <% role = ENV["CORPUS_STOCK_ROLE"] || ENV["TEST_ENV_NUMBER"].presence %>
++  root: <%= Rails.root.join("tmp", ["storage", role].compact.join("-")) %>
++
+ local:

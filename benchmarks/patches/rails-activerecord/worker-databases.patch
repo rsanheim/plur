@@ -1,0 +1,31 @@
+--- a/activerecord/test/config.example.yml
++++ b/activerecord/test/config.example.yml
+@@ -1,6 +1,8 @@
++<% worker_suffix = ENV['TEST_ENV_NUMBER'].to_s.empty? ? '' : "_plur#{ENV['TEST_ENV_NUMBER']}" %>
+ connections:
+   mysql2:
+     arunit:
++      database: activerecord_unittest<%= worker_suffix %>
+       username: rails
+       encoding: utf8mb4
+       collation: utf8mb4_unicode_ci
+@@ -20,6 +22,7 @@ connections:
+       variables:
+         time_zone: '+00:00'
+     arunit2:
++      database: activerecord_unittest2<%= worker_suffix %>
+       username: rails
+       encoding: utf8mb4
+       collation: utf8mb4_general_ci
+@@ -74,8 +77,11 @@ connections:
+   postgresql:
+     arunit:
++      database: activerecord_unittest<%= worker_suffix %>
+       min_messages: warning
+     arunit_without_prepared_statements:
++      database: activerecord_unittest<%= worker_suffix %>
+       min_messages: warning
+       prepared_statements: false
+     arunit2:
++      database: activerecord_unittest2<%= worker_suffix %>
+       min_messages: warning

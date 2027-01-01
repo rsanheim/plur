@@ -1,0 +1,12 @@
+--- a/spec/support/dynamodb.rb
++++ b/spec/support/dynamodb.rb
+@@ -7,6 +7,9 @@
+ # installment id and every example creates fresh installments.
+ class DynamodbSetup
+   def self.prepare_test_environment
++    if (prefix = ENV["CORPUS_DYNAMODB_TABLE_PREFIX"])
++      ENV["DYNAMODB_TABLE_PREFIX"] = "#{prefix}#{ENV.fetch("TEST_ENV_NUMBER", "stock")}_"
++    end
+     attempts = 0
+     begin
+       EmailEngagementDynamoStore.create_table!

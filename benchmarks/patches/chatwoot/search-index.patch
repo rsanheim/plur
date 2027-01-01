@@ -1,0 +1,6 @@
+--- a/config/initializers/searchkick.rb
++++ b/config/initializers/searchkick.rb
+@@ -1 +1,3 @@
++worker = ENV["CORPUS_STOCK_ROLE"] || ENV["TEST_ENV_NUMBER"].presence
++Searchkick.index_suffix = worker if Rails.env.test? && worker
+ Searchkick.queue_name = :async_database_migration if ENV.fetch('OPENSEARCH_URL', '').present?

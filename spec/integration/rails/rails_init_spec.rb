@@ -273,6 +273,72 @@ RSpec.describe "plur rails:init command" do
     end
   end
 
+  [
+    '  url: <%= ENV.fetch("REDIS_URL", "redis://redis:6379/1") %>',
+    "  url: <%= ENV.fetch('REDIS_URL', 'redis://redis:6379/1') %>",
+    "  url: <%= ENV.fetch(\n    'REDIS_URL', 'redis://redis:6379/1'\n  ) %>"
+  ].each do |url|
+    it "leaves a Redis URL inside ERB unchanged and warns" do
+      Dir.mktmpdir("rails-init-", ROOT_PATH.join("tmp")) do |dir|
+        create_rails_project(dir, database_yml: "test:\n  database: myapp_test\n")
+        original = "test:\n  adapter: redis\n#{url}\n"
+        File.write(File.join(dir, "config/cable.yml"), original)
+
+        Dir.chdir(dir) do
+          result = run_plur("rails:init")
+          expect(result.out).to include("config/cable.yml: left redis URL inside ERB unchanged")
+          expect(File.read("config/cable.yml")).to eq(original)
+        end
+      end
+    end
+  end
+
+  it "isolates a direct Redis URL with an ERB host" do
+    Dir.mktmpdir("rails-init-", ROOT_PATH.join("tmp")) do |dir|
+      create_rails_project(dir, database_yml: "test:\n  database: myapp_test\n")
+      File.write(File.join(dir, "config/cable.yml"), <<~YAML)
+        test:
+          adapter: redis
+          url: redis://<%= ENV.fetch("REDIS_HOST", "redis") %>:6379/1
+      YAML
+
+      Dir.chdir(dir) do
+        run_plur("rails:init")
+        content = File.read("config/cable.yml")
+        allow(ENV).to receive(:fetch).and_call_original
+        allow(ENV).to receive(:fetch).with("TEST_ENV_NUMBER", "1").and_return("1", "3")
+        expect(YAML.safe_load(ERB.new(content).result).dig("test", "url")).to eq("redis://redis:6379/1")
+        expect(YAML.safe_load(ERB.new(content).result).dig("test", "url")).to eq("redis://redis:6379/3")
+        run_plur("rails:init")
+        expect(File.read("config/cable.yml")).to eq(content)
+      end
+    end
+  end
+
+  it "isolates multiple Redis URLs without changing comments" do
+    Dir.mktmpdir("rails-init-", ROOT_PATH.join("tmp")) do |dir|
+      create_rails_project(dir, database_yml: "test:\n  database: myapp_test\n")
+      File.write(File.join(dir, "config/cable.yml"), <<~YAML)
+        test:
+          urls: [redis://one:6379/1, redis://two:6379/2] # redis://comment:6379/3
+          url: <%= ENV.fetch("FIRST", "redis://one:6379/1") || ENV.fetch("SECOND", "redis://two:6379/2") %>
+      YAML
+
+      Dir.chdir(dir) do
+        run_plur("rails:init")
+        content = File.read("config/cable.yml")
+        allow(ENV).to receive(:fetch).and_call_original
+        allow(ENV).to receive(:fetch).with("TEST_ENV_NUMBER", anything).and_return("4")
+        config = YAML.safe_load(ERB.new(content).result).fetch("test")
+        expect(config.fetch("urls")).to eq(["redis://one:6379/4", "redis://two:6379/4"])
+        expect(config.fetch("url")).to eq("redis://one:6379/1")
+        expect(content).to include("# redis://comment:6379/3")
+        run_plur("rails:init")
+        expect(File.read("config/cable.yml")).to eq(content)
+      end
+    end
+  end
+
   context "cable.yml idempotency" do
     it "detects already-configured cable.yml and makes no changes" do
       Dir.mktmpdir do |dir|
