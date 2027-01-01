@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/bmatcuk/doublestar/v4 v4.10.9
 	github.com/stretchr/testify v1.12.1
 	github.com/xo/ox v0.10.2
 	go.uber.org/goleak v1.3.0
