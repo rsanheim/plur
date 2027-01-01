@@ -64,8 +64,6 @@ func (r *SpecCmd) Run(parent *PlurCLI) error {
 		}
 	}
 
-	cfg.RspecTrace = r.RspecTrace
-
 	extraArgs := buildTagArgs(r.Tags)
 	extraArgs = append(extraArgs, parent.passthroughArgs...)
 

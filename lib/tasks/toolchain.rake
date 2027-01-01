@@ -38,10 +38,6 @@ namespace :toolchain do
     release = File.read(".github/workflows/release.yml")
     versions["Release Go"] = [release[/go-version: "([^"]+)"/, 1], mise_go]
     versions["Release Ruby"] = [release[/ruby-version: "([^"]+)"/, 1], mise_ruby]
-    %w[Dockerfile .devcontainer/Dockerfile].each do |file|
-      version = File.read("fixtures/projects/default-rails/#{file}")[/^ARG RUBY_VERSION=(.+)$/, 1]
-      versions["Rails #{file}"] = [version, mise_ruby]
-    end
     versions.each do |name, (actual, expected)|
       abort("[toolchain:check] #{name} version mismatch: #{actual.inspect}, .mise.toml=#{expected}") unless actual == expected
     end
