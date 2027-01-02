@@ -58,6 +58,15 @@ RSpec.describe "plur watch --ignore flag" do
       end
     end
 
+    it "keeps the default ignores when --ignore expands to an empty string" do
+      result = run_plur_allowing_errors(
+        "-C", default_ruby_dir.to_s, "watch", "find", "--ignore", "", "node_modules/calculator_spec.rb"
+      )
+
+      expect(result.exit_status).to eq(2)
+      expect(result.out).to include("msg=ignored")
+    end
+
     it "rejects files outside the project instead of planning them" do
       tmp_root = ROOT_PATH.join("tmp")
       FileUtils.mkdir_p(tmp_root)

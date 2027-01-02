@@ -3,11 +3,9 @@ package runtime
 import (
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 
-	"github.com/alecthomas/kong"
 	"github.com/rsanheim/plur/internal/framework"
 	"github.com/rsanheim/plur/internal/logger"
 	"github.com/rsanheim/plur/internal/watch"
@@ -34,19 +32,11 @@ func BuildRuntimeConfig(cli *CLIInput) (*RuntimeConfig, error) {
 		return nil, err
 	}
 
-	var sources []string
-	for _, configFile := range cli.ConfigFiles {
-		expanded := kong.ExpandPath(configFile)
-		if _, err := os.Stat(expanded); err == nil {
-			sources = append(sources, expanded)
-		}
-	}
-
 	rc := &RuntimeConfig{
 		Use:       cli.Use,
 		Jobs:      jobs,
 		Inherited: inherited,
-		Sources:   sources,
+		Sources:   cli.ConfigFiles,
 	}
 
 	jobName := rc.Use

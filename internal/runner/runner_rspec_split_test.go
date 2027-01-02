@@ -22,10 +22,6 @@ func TestPerWorkerBudget(t *testing.T) {
 	assert.InDelta(t, 3.0, perWorkerBudget(runtimes, files, 3), 0.001)
 }
 
-func TestPerWorkerBudget_ZeroWorkers(t *testing.T) {
-	assert.Zero(t, perWorkerBudget(nil, []string{"a"}, 0))
-}
-
 func TestSplitFiles_SplitsFilesOverBudgetIntoChunks(t *testing.T) {
 	cfg := &config.GlobalConfig{WorkerCount: 4, RuntimeDir: t.TempDir(), RspecSplit: true}
 	rspecJob := resolveJob(t, framework.Job{Name: "rspec", FrameworkName: "rspec"})

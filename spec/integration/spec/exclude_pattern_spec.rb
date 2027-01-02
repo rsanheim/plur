@@ -59,6 +59,26 @@ RSpec.describe "--exclude-pattern" do
       end
     end
 
+    it "uses doubled backslashes to exclude a literal [id] route directory" do
+      Dir.mktmpdir("route-specs-", ROOT_PATH.join("tmp")) do |dir|
+        ["[id]", "i"].each do |route|
+          path = File.join(dir, "spec/routes", route, "show_spec.rb")
+          FileUtils.mkdir_p(File.dirname(path))
+          FileUtils.touch(path)
+        end
+        args = ["-C", dir, "--dry-run", "--exclude-pattern"]
+
+        # ox consumes one level of escaping. The glob [id] matches either i or d.
+        single = run_plur(*args, "spec/routes/\\[id\\]/**")
+        expect(single.err).to include("spec/routes/[id]/show_spec.rb")
+        expect(single.err).not_to include("spec/routes/i/show_spec.rb")
+
+        doubled = run_plur(*args, "spec/routes/\\\\[id\\\\]/**")
+        expect(doubled.err).to include("spec/routes/i/show_spec.rb")
+        expect(doubled.err).not_to include("spec/routes/[id]/show_spec.rb")
+      end
+    end
+
     it "ignores CLI exclude patterns that match no selected files" do
       Dir.mktmpdir do |dir|
         setup_rspec_fixture(dir)

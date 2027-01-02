@@ -78,6 +78,13 @@ RSpec.describe "RSpec CLI args" do
     end
   end
 
+  it "rejects a missing tag value before --dry-run" do
+    result = run_plur_allowing_errors("-C", default_ruby_dir, "--tag", "--dry-run")
+
+    expect(result.exit_status).to eq(80)
+    expect(result.err).to include("--tag", "--dry-run")
+  end
+
   context "with explicit --tag on non-rspec framework" do
     it "errors with a clear message" do
       Dir.chdir(project_fixture("minitest-outcomes")) do

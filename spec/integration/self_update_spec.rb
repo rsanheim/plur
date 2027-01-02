@@ -3,7 +3,7 @@ require "spec_helper"
 RSpec.describe "plur self-update" do
   it "advertises a check without installing" do
     result = run_plur("self-update", "--help")
-    expect(result.out).to include("Usage: plur self-update", "--check", "--dry-run")
+    expect(result.out).to include("Usage:\n  plur self-update", "--check", "--dry-run")
   end
 
   {
