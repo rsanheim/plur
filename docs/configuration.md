@@ -278,11 +278,11 @@ name = "spec-files"
 source = "spec/**/*_spec.rb"
 jobs = ["rspec"]
 
-# A job for the 'no-targets' use case below
+# Rebuild and install Plur when Go files change
 [job.build]
-cmd = ["script/build"]
+cmd = ["bin/rake", "install"]
 
-# A watch to call `script/build` on any change with no target args
+# Run the task without passing the changed file to Rake
 [[watch]]
 source = "**/*.go"
 jobs = ["build"]

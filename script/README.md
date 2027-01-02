@@ -1,4 +1,22 @@
-# Setup Scripts
+# Development scripts
+
+## lint and test
+
+* `script/lint` runs `bin/rake lint` for all lint checks.
+* `script/test` runs `bin/rake test`, which installs Plur and runs the Ruby suite in parallel.
+
+Both scripts pass arguments through to Rake. For a single spec, use `bin/rspec spec/path/to/file_spec.rb`. Run `bin/rake` for lint and the full Go and Ruby test suites.
+
+## benchstat
+
+`script/benchstat` runs Go benchmarks under `./internal/...` with allocation reporting and saves results in `results/benchmarks/`.
+
+```bash
+script/benchstat --list
+script/benchstat --filter Collector --count 1
+```
+
+Use `--compare FILE` to compare a new run with a saved result.
 
 ## bench-suite
 
