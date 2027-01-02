@@ -113,7 +113,7 @@ func getPlatformBinaryName() (string, error) {
 	switch runtime.GOOS {
 	case "darwin":
 		switch runtime.GOARCH {
-		case "arm64", "aarch64":
+		case "arm64":
 			return "watcher-aarch64-apple-darwin", nil
 		case "amd64":
 			// macOS Intel is not supported - no upstream binary available
@@ -123,7 +123,7 @@ func getPlatformBinaryName() (string, error) {
 		}
 	case "linux":
 		switch runtime.GOARCH {
-		case "arm64", "aarch64":
+		case "arm64":
 			return "watcher-aarch64-unknown-linux-gnu", nil
 		case "amd64":
 			return "watcher-x86_64-unknown-linux-gnu", nil
@@ -134,7 +134,7 @@ func getPlatformBinaryName() (string, error) {
 		switch runtime.GOARCH {
 		case "amd64":
 			return "watcher-x86_64-pc-windows-msvc", nil
-		case "arm64", "aarch64":
+		case "arm64":
 			return "", errors.New("watch mode is not supported on Windows ARM64")
 		default:
 			return "", fmt.Errorf("unsupported Windows architecture: %s", runtime.GOARCH)
