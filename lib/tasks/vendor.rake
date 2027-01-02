@@ -121,9 +121,6 @@ namespace :vendor do
     end
   end
 
-  desc "Download vendored dependencies for current platform"
-  task download: ["download:current"]
-
   desc "Clean vendored dependencies"
   task :clean do
     if Plur.config.watcher_dir.exist?

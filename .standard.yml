@@ -2,4 +2,3 @@ fix: false
 parallel: true
 ignore:
   - "fixtures/**/*"
-  - "rspec/formatter.rb"
