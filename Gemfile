@@ -1,15 +1,10 @@
 source "https://rubygems.org"
 
-gem "appraisal2", require: false
 gem "backspin", "~> 0.15.1", require: false
 gem "benchmark"
 gem "minitest", require: false
 gem "optimist"
-gem "ostruct"
-gem "parallel", require: false
 gem "rake"
 gem "rspec", "~> 3"
 gem "standard", require: false
-gem "timecop", require: false
 gem "tty-command"
-gem "turbo_tests", require: false
