@@ -14,6 +14,7 @@ mise install --yes
 
 # Install dependencies
 bundle install
+script/bundle-fixtures
 go mod download
 
 # Build and install
@@ -22,11 +23,10 @@ bin/rake install
 
 ## Development Workflow
 
-1. Make changes
-2. Run `bin/rake install` to test globally
-3. Run `bin/rake` to run all tests and lints
-4. Fix any issues with `bin/rake standard:fix`
-5. Commit your changes
+* Run `script/lint` for all lint checks. Use `bin/rake standard:fix` to fix Ruby style issues.
+* Run `script/test` to install Plur and run the Ruby suite in parallel.
+* For a single spec, run `bin/rspec spec/path/to/file_spec.rb`. Run `bin/rake install` first if you changed Go code.
+* Run `bin/rake` before committing to check lint and run the Go and Ruby suites.
 
 ## Profiling a Run
 

@@ -95,29 +95,6 @@ namespace :test do
     puts "[test:default_ruby] Running default-ruby specs with plur..."
     sh "plur", "-C", Plur.config.default_ruby_dir.to_s, "-n", PLUR_CORES.to_s, err: "/dev/null"
   end
-
-  desc "Run default-rails specs using plur"
-  task default_rails: :install do
-    puts "[test:default_rails] Running default-rails specs with plur..."
-    rails_dir = Plur.config.default_rails_dir.to_s
-    Bundler.with_unbundled_env do
-      Dir.chdir(rails_dir) { sh "bundle", "install", "--quiet" }
-      sh "plur", "-C", rails_dir, "-n", PLUR_CORES.to_s, err: "/dev/null"
-    end
-  end
-
-  desc "Run Ruby specs against all RSpec appraisals"
-  task appraisals: :install do
-    puts "[test:appraisals] Running specs against all RSpec appraisals..."
-    sh "bundle exec appraisal rake test"
-  end
-
-  desc "Run Ruby specs against a specific appraisal (e.g., bin/rake test:appraisal[rspec-3.13.1])"
-  task :appraisal, [:name] => :install do |_t, args|
-    name = args[:name] || abort("Usage: bin/rake test:appraisal[rspec-3.13.1]")
-    puts "[test:appraisal] Running specs with #{name}..."
-    sh "bundle exec appraisal #{name} rake test"
-  end
 end
 
 namespace :lint do
@@ -139,11 +116,6 @@ namespace :lint do
   task :ruby do
     puts "[lint:ruby] Running StandardRB linter"
     Rake::Task["standard"].invoke
-  end
-
-  desc "Fix Ruby linting issues automatically"
-  task :ruby_fix do
-    Rake::Task["standard:fix"].invoke
   end
 
   desc "Lint shell scripts with shellcheck"
