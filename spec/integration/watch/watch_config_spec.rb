@@ -134,7 +134,7 @@ RSpec.describe "plur watch config edge cases" do
     end
   end
 
-  it "shows no watch mappings in an empty project without a detectable framework" do
+  it "links to the configuration docs when no watch mappings are configured" do
     Dir.mktmpdir do |tmpdir|
       stdout, stderr, status = Open3.capture3(
         plur_binary, "watch", "find", "lib/foo.rb",
@@ -142,7 +142,7 @@ RSpec.describe "plur watch config edge cases" do
       )
 
       expect(stderr).to eq("")
-      expect(stdout).to include("No watch mappings configured.")
+      expect(stdout).to eq("Configure job/watch mappings in .plur.toml; see https://github.com/rsanheim/plur/blob/main/docs/configuration.md\n")
       expect(status.exitstatus).to eq(0)
     end
   end
