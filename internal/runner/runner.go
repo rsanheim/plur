@@ -27,9 +27,6 @@ const (
 	EnvSplit              = "PLUR_SPLIT"
 )
 
-// Handles grouping files into worker assignments and building the commands to run.
-// - Phase 1 (PLAN): Single-threaded - load runtime data, group files, build commands
-// - Phase 2 (EXECUTE): The dry-run seam - either print commands or spawn workers
 type Runner struct {
 	config    *config.GlobalConfig
 	files     []string
@@ -56,9 +53,7 @@ func NewRunner(cfg *config.GlobalConfig, files []string, j framework.Job, extraA
 	}, nil
 }
 
-// Group files, build the commands, then either print them for dry-run or execute them
 func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
-	// planning...
 	groups, chunks := r.groupFiles()
 	commands, err := r.buildCommands(groups, chunks)
 	if err != nil {
@@ -67,7 +62,6 @@ func (r *Runner) Run() ([]WorkerResult, time.Duration, error) {
 
 	r.printSummary(len(commands))
 
-	// executing...
 	if r.config.DryRun {
 		for i, cmd := range commands {
 			printDryRunWorker(r.config.DryRun, i, cmd)
@@ -446,7 +440,6 @@ func (r *Runner) Tracker() *testruntime.RuntimeTracker {
 	return r.tracker
 }
 
-// GetTestEnvNumber returns the TEST_ENV_NUMBER for a given worker index
 func GetTestEnvNumber(workerIndex int, config *config.GlobalConfig) string {
 	if config.FirstIs1 {
 		return strconv.Itoa(workerIndex + 1)
@@ -459,7 +452,6 @@ func GetTestEnvNumber(workerIndex int, config *config.GlobalConfig) string {
 	return strconv.Itoa(workerIndex + 1)
 }
 
-// outputAggregator handles all output from workers to avoid lock contention.
 // Summary mode prints failure identities instead of progress markers.
 func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutput bool) {
 	for msg := range outputChan {
@@ -499,11 +491,7 @@ func outputAggregator(outputChan <-chan OutputMessage, progress bool, colorOutpu
 			}
 		case "stderr":
 			fmt.Fprintln(os.Stderr, msg.Content)
-		case "error":
-			// For JSON parse errors or other output
-			fmt.Fprintln(os.Stderr, msg.Content)
 		case "stdout":
-			// Raw stdout from tests (puts/pp output)
 			fmt.Fprintln(os.Stdout, msg.Content)
 		}
 	}

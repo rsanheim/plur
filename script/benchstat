@@ -8,7 +8,7 @@ COUNT="${BENCHSTAT_COUNT:-5}"
 FILTER=""
 COMPARE_FILE=""
 LIST_ONLY=false
-PACKAGE="."
+PACKAGE="./internal/..."
 
 show_help() {
     cat <<'HELP'
@@ -20,7 +20,7 @@ Usage:
 Options:
   --count N        Run N iterations (default: 5)
   --filter REGEX   Only run benchmarks matching REGEX
-  --package PKG    Go package to benchmark (default: .)
+  --package PKG    Go package to benchmark (default: ./internal/...)
   --compare FILE   Compare new results against FILE
   --list           List available benchmarks
   -h, --help       Show this help

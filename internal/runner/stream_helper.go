@@ -10,12 +10,9 @@ import (
 	"github.com/rsanheim/plur/internal/types"
 )
 
-// ScannerBufferSize is the buffer size for scanning test output.
-// 256KB allows for large output lines while being memory-efficient.
-// Default bufio.Scanner is 64KB which can fail on large single lines.
+// ReadString keeps draining the pipe even when a line exceeds ScannerBufferSize.
 const ScannerBufferSize = 256 * 1024
 
-// ANSI color codes
 const (
 	colorGreen  = "\033[32m"
 	colorRed    = "\033[31m"
@@ -44,9 +41,6 @@ func streamTestOutput(
 ) {
 	var wg sync.WaitGroup
 
-	// Stream stdout and parse using event-based architecture
-	// Uses bufio.Reader instead of Scanner to avoid hanging on lines > 256KB
-	// (Scanner has a hard token limit that causes ErrTooLong and stops draining)
 	wg.Go(func() {
 		reader := bufio.NewReaderSize(stdout, ScannerBufferSize)
 
@@ -57,23 +51,19 @@ func streamTestOutput(
 				break
 			}
 
-			// Trim trailing newline/carriage return
 			line = strings.TrimSuffix(line, "\n")
 			line = strings.TrimSuffix(line, "\r")
 
-			// Handle EOF: process any remaining content, then exit
 			if err == io.EOF {
 				if line == "" {
 					break
 				}
-				// Process final line without newline, then exit after this iteration
 			}
 
 			notifications, consumed := parser.ParseLine(line)
 
 			for _, notification := range notifications {
 				progressType, isProgress := parser.NotificationToProgress(notification)
-				// Handle progress notifications
 				if isProgress {
 					msg := OutputMessage{Type: progressType}
 					if test, ok := notification.(types.TestCaseNotification); ok && test.Event == types.TestFailed {
@@ -96,11 +86,7 @@ func streamTestOutput(
 				}
 			}
 
-			// If line wasn't consumed by parser, it's test-written output:
-			// stream it in real-time. It is deliberately NOT collected, so
-			// rawOutput holds only consumed framework messages (e.g. RSpec
-			// syntax errors) and re-printing it for errored workers cannot
-			// duplicate lines that already streamed.
+			// Collecting streamed output would print it again on worker errors.
 			if !consumed {
 				outputChan <- OutputMessage{
 					Type:    "stdout",
@@ -114,8 +100,6 @@ func streamTestOutput(
 		}
 	})
 
-	// Stream stderr in real-time
-	// Uses bufio.Reader instead of Scanner to avoid hanging on lines > 256KB
 	wg.Go(func() {
 		reader := bufio.NewReaderSize(stderr, ScannerBufferSize)
 
@@ -126,11 +110,9 @@ func streamTestOutput(
 				break
 			}
 
-			// Trim trailing newline/carriage return
 			line = strings.TrimSuffix(line, "\n")
 			line = strings.TrimSuffix(line, "\r")
 
-			// Handle EOF: process any remaining content, then exit
 			if err == io.EOF {
 				if line == "" {
 					break
@@ -148,6 +130,5 @@ func streamTestOutput(
 		}
 	})
 
-	// Wait for both stream readers to finish
 	wg.Wait()
 }
