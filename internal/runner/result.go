@@ -14,7 +14,6 @@ import (
 // WorkerErrorExitCode is used for abnormal worker termination.
 const WorkerErrorExitCode = 70
 
-// WorkerResult represents the accumulated results from a worker executing one or more test files
 type WorkerResult struct {
 	ExitCode       int // Framework exit code, or WorkerErrorExitCode for abnormal termination
 	AbnormalExit   bool
@@ -27,8 +26,8 @@ type WorkerResult struct {
 	FailureCount   int
 	ErrorCount     int
 	PendingCount   int
-	Tests          []types.TestCaseNotification // All test notifications
-	SplitIDs       map[string]types.SplitIDs    // ids loaded per split file, from RSpec's start
+	Tests          []types.TestCaseNotification
+	SplitIDs       map[string]types.SplitIDs // ids loaded per split file, from RSpec's start
 
 	// Formatted output from RSpec
 	FormattedFailures string
@@ -36,20 +35,18 @@ type WorkerResult struct {
 	FormattedSummary  string
 }
 
-// OutputMessage is a message from workers for output aggregation
 type OutputMessage struct {
-	Type    string // "dot", "failure", "pending", "error_progress", "stderr", "stdout"
+	Type    string
 	Content string
 }
 
-// TestSummary represents the aggregated summary of all test results
 type TestSummary struct {
 	TotalExamples     int
 	TotalAssertions   int
 	TotalFailures     int
 	TotalErrors       int
 	WallTime          time.Duration
-	TotalFileLoadTime time.Duration  // Max file load time across all workers (since they run in parallel)
+	TotalFileLoadTime time.Duration  // Workers load in parallel, so use the maximum.
 	ExitCode          int            // Worker exit code; errors outside examples take precedence over failures
 	ErroredFiles      []WorkerResult // Workers that had errors running tests
 	TotalPending      int            // Total pending/skipped tests
@@ -83,14 +80,12 @@ func selectExitCode(results []WorkerResult) int {
 	return code
 }
 
-// BuildTestSummary collects and calculates summary data from test results
 func BuildTestSummary(results []WorkerResult, wallTime time.Duration) TestSummary {
 	summary := TestSummary{
 		WallTime:     wallTime,
 		ErroredFiles: []WorkerResult{},
 	}
 
-	// Track if we're in single-file mode (single worker)
 	singleWorkerMode := len(results) == 1
 	summary.ExitCode = selectExitCode(results)
 
@@ -101,7 +96,6 @@ func BuildTestSummary(results []WorkerResult, wallTime time.Duration) TestSummar
 		summary.TotalErrors += result.ErrorCount
 		summary.TotalPending += result.PendingCount
 
-		// Track the maximum file load time (since workers run in parallel)
 		if result.FileLoadTime > summary.TotalFileLoadTime {
 			summary.TotalFileLoadTime = result.FileLoadTime
 		}
@@ -120,19 +114,16 @@ func BuildTestSummary(results []WorkerResult, wallTime time.Duration) TestSummar
 			summary.ErroredFiles = append(summary.ErroredFiles, result)
 		}
 
-		// Collect formatted failures and pending (concatenate them)
 		if result.FormattedFailures != "" {
 			summary.FormattedFailures += result.FormattedFailures
 		}
 		if result.FormattedPending != "" {
 			summary.FormattedPending += result.FormattedPending
 		}
-		// In single-worker mode, we can use the formatted summary directly
+		// Each worker formats only its own totals.
 		if singleWorkerMode && result.FormattedSummary != "" {
 			summary.FormattedSummary = result.FormattedSummary
 		}
-		// Note: We can't use FormattedSummary from individual workers in parallel mode
-		// because each worker only knows about its own totals
 	}
 
 	return summary
@@ -183,7 +174,6 @@ func renumberSummaryOutput(output string) string {
 	return b.String()
 }
 
-// PrintResults displays a test summary
 func PrintResults(summary TestSummary, colorOutput bool, currentJob framework.Job) {
 	parser := currentJob.Framework.Parser()
 
@@ -198,7 +188,6 @@ func PrintResults(summary TestSummary, colorOutput bool, currentJob framework.Jo
 		fmt.Print(renumberSummaryOutput(summary.FormattedFailures))
 	}
 
-	// Print summary
 	summaryText := summary.FormattedSummary
 	hasFormattedSummary := summaryText != ""
 	if !hasFormattedSummary {
@@ -215,15 +204,12 @@ func PrintResults(summary TestSummary, colorOutput bool, currentJob framework.Jo
 	}
 
 	if colorOutput && !hasFormattedSummary {
-		// Only colorize if we generated the summary ourselves
 		summaryText = parser.ColorizeSummary(summaryText, summary.ExitCode != 0)
 	}
 	fmt.Print(summaryText)
 	fmt.Println()
 
-	// Print failed examples list only if we didn't get a formatted summary
-	// (RSpec's formatted summary already includes the failed examples list;
-	// minitest's FormatFailuresList is empty)
+	// RSpec already includes failed examples in its formatted summary.
 	if !hasFormattedSummary {
 		failedList := summary.FormattedRerunCommands + parser.FormatFailuresList(summary.FailuresWithoutReruns)
 		if failedList != "" {
@@ -232,7 +218,6 @@ func PrintResults(summary TestSummary, colorOutput bool, currentJob framework.Jo
 		}
 	}
 
-	// Print errored files
 	for _, result := range summary.ErroredFiles {
 		if result.Output != "" {
 			fmt.Print(result.Output)
